@@ -8,7 +8,7 @@
 
 Records system audio and your microphone into one file, on this Mac only.
 
-[Download](https://github.com/gustaferiksson/tape/releases/latest) · [Install with Homebrew](#install) · Requires macOS 26
+[Website](https://tape.gustaf.dev) · [Download](https://github.com/gustaferiksson/tape/releases/latest) · [Install with Homebrew](#install) · Requires macOS 26
 
 </div>
 
