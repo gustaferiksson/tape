@@ -109,6 +109,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             install.isEnabled = !isActive
             items.append(install)
         }
+        if NSEvent.modifierFlags.contains(.option) {
+            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+            let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+            items += [.separator(), disabledItem("Tape \(version) (\(build))"), .separator()]
+        }
         items += [
             actionItem("Tape Settings…", #selector(openSettings), key: ","),
             actionItem(isActive ? "Stop and Quit Tape" : "Quit Tape", #selector(NSApplication.terminate(_:)), key: "q", target: NSApp),
