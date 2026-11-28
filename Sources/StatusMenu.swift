@@ -112,7 +112,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         if NSEvent.modifierFlags.contains(.option) {
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
             let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
-            items += [.separator(), disabledItem("Tape \(version) (\(build))"), .separator()]
+            if updater.staged != nil { items.append(.separator()) }
+            items += [disabledItem("Tape \(version) (\(build))"), .separator()]
         }
         items += [
             actionItem("Tape Settings…", #selector(openSettings), key: ","),
