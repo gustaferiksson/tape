@@ -22,8 +22,8 @@
 :root { color-scheme: dark; --ink: #fffaf0; --muted: rgb(255 250 240 / .6); --red: #ff3b30; --yellow: #ffe27a }
 * { box-sizing: border-box }
 html, body { margin: 0 }
-body { min-height: 100vh; background: radial-gradient(120% 80% at 50% 0%, #2c2926 0%, #1c1a18 45%, #0e0d0c 100%) fixed; color: var(--ink); font: 17px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden }
-main { max-width: 760px; margin: 0 auto; padding: 96px 24px 64px; text-align: center }
+body { min-height: 100vh; background: radial-gradient(120% 80% at 50% 0%, #2c2926 0%, #1c1a18 45%, #0e0d0c 100%) fixed; color: var(--ink); font: 17px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased }
+main { padding: 96px max(24px, 50% - 356px) 64px; text-align: center; overflow-x: clip }
 .hero { position: relative; display: grid; place-items: center; height: 260px }
 .wave { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: flex; align-items: center; gap: 10px; width: 100vw; max-width: 900px; height: 220px; justify-content: center; opacity: .5; mask: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent) }
 .wave i { flex: none; width: 5px; height: var(--h); border-radius: 3px; background: linear-gradient(var(--red), rgb(255 59 48 / .25)); opacity: .35; animation: bar 4s ease-in-out infinite; animation-delay: var(--d) }
@@ -47,7 +47,7 @@ footer a:hover { text-decoration: underline }
 @keyframes rec { 50% { transform: scale(1.1); opacity: .45 } }
 @keyframes bar { 50% { transform: scaleY(.35); opacity: .15 } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important } }
-@media (max-width: 560px) { h1 { font-size: 48px } .caption { font-size: 22px } main { padding-top: 64px } .wave { gap: 7px } .wave i:nth-child(n+30), .wave i:nth-child(-n+10) { display: none } }
+@media (max-width: 560px) { h1 { font-size: 48px } .caption { font-size: 22px } main { padding-top: 64px } .wave { gap: 7px } .wave i:nth-child(n+30), .wave i:nth-child(-n+10) { display: none } .brew { height: auto; min-height: 48px; padding-block: 6px } .brew code { white-space: normal; overflow-wrap: normal; text-align: left } }
 </style>
 </head>
 <body>
