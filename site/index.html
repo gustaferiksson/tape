@@ -22,7 +22,7 @@
 :root { color-scheme: dark; --ink: #fffaf0; --muted: rgb(255 250 240 / .6); --red: #ff3b30; --yellow: #ffe27a }
 * { box-sizing: border-box }
 html, body { margin: 0 }
-body { min-height: 100vh; background: #2c2926 radial-gradient(120% 80% at 50% 0%, #2c2926 0%, #1c1a18 45%, #0e0d0c 100%) fixed; color: var(--ink); font: 17px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased }
+body { min-height: 100vh; background: linear-gradient(#2c2926, transparent 160px) fixed, #2c2926 radial-gradient(120% 80% at 50% 0%, #2c2926 0%, #1c1a18 45%, #0e0d0c 100%) fixed; color: var(--ink); font: 17px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased }
 main { padding: 96px max(24px, 50% - 356px) 64px; text-align: center; overflow-x: clip }
 .hero { position: relative; display: grid; place-items: center; height: 260px }
 .wave { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: flex; align-items: center; gap: 10px; width: 100vw; max-width: 900px; height: 220px; justify-content: center; opacity: .5; mask: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent) }
