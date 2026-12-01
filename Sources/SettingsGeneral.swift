@@ -7,6 +7,7 @@ struct GeneralSettings: View {
     @State private var loginStatus = SMAppService.mainApp.status
     @State private var loginError: String?
     @State private var folderError: String?
+    @State private var shortcutHint: String?
 
     var body: some View {
         Form {
@@ -42,10 +43,10 @@ struct GeneralSettings: View {
 
             Section {
                 LabeledContent {
-                    ShortcutRecorder(combination: $settings.recordShortcut, isCapturing: $settings.isCapturingShortcut)
+                    ShortcutRecorder(combination: $settings.recordShortcut, isCapturing: $settings.isCapturingShortcut, hint: $shortcutHint)
                 } label: {
                     Text("Record and Stop")
-                    Text("Starts or stops a recording from any app.")
+                    Text(shortcutHint ?? "Starts or stops a recording from any app.")
                 }
                 if settings.isShortcutTaken, let shortcut = settings.recordShortcut {
                     Text("\(shortcut.displayName) is used by another app. Choose another.")
