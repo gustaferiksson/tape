@@ -9,34 +9,27 @@ struct ShortcutRecorder: View {
 
     @Binding var combination: KeyCombination?
     @Binding var isCapturing: Bool
+    @Binding var hint: String?
     @State private var monitor: Any?
-    @State private var hint: String?
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 4) {
-            Button {
-                if monitor == nil { startCapturing() } else { stopCapturing() }
-            } label: {
-                Text(monitor != nil ? "Type Shortcut" : combination?.glyphs ?? "None")
-                    .foregroundStyle(monitor != nil || combination == nil ? .secondary : .primary)
-                    .frame(width: 120, height: 24)
-                    .background(.quaternary, in: .rect(cornerRadius: 8))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 8)
-                            .strokeBorder(monitor != nil ? Color.accentColor : .clear, lineWidth: 2)
-                    }
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Shortcut")
-            .accessibilityValue(monitor != nil ? "Recording" : combination?.displayName ?? "None")
-            .accessibilityHint(monitor != nil ? "Press a key combination with at least one modifier, Delete to clear, or Escape to cancel." : "Press to record a new shortcut.")
-            if let hint {
-                Text(hint)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+        Button {
+            if monitor == nil { startCapturing() } else { stopCapturing() }
+        } label: {
+            Text(monitor != nil ? "Type Shortcut" : combination?.glyphs ?? "None")
+                .foregroundStyle(monitor != nil || combination == nil ? .secondary : .primary)
+                .frame(width: 120, height: 24)
+                .background(.quaternary, in: .rect(cornerRadius: 8))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(monitor != nil ? Color.accentColor : .clear, lineWidth: 2)
+                }
+                .contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Shortcut")
+        .accessibilityValue(monitor != nil ? "Recording" : combination?.displayName ?? "None")
+        .accessibilityHint(monitor != nil ? "Press a key combination with at least one modifier, Delete to clear, or Escape to cancel." : "Press to record a new shortcut.")
         .onDisappear(perform: stopCapturing)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stopCapturing() }
     }
