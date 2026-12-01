@@ -112,6 +112,14 @@ final class Recorder {
         AccessibilityNotification.Announcement("Recording started").post()
     }
 
+    func toggle() async {
+        if startedAt == nil {
+            await start()
+        } else if elapsed > 0 {
+            await stop()
+        }
+    }
+
     func stop(reason: StopReason? = nil) async {
         guard case .recording(let since) = phase, let session, let url = recordingURL else { return }
         phase = .stopping(since: since)

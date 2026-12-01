@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import TapeCore
 
 @MainActor @Observable
 final class AppSettings {
@@ -22,11 +23,18 @@ final class AppSettings {
 
     var reducesEcho: Bool { didSet { store.set(reducesEcho, forKey: "reduceEcho") } }
 
+    var recordShortcut: KeyCombination? { didSet { store.set(recordShortcut?.description, forKey: "recordShortcut") } }
+
+    var isCapturingShortcut = false
+
+    var isShortcutTaken = false
+
     var saveFolder: URL { customFolder ?? Self.defaultFolder }
 
     init(store: UserDefaults) {
         self.store = store
         customFolder = store.string(forKey: "saveFolder").map { URL(filePath: $0, directoryHint: .isDirectory) }
         reducesEcho = store.bool(forKey: "reduceEcho")
+        recordShortcut = store.string(forKey: "recordShortcut").flatMap(KeyCombination.init)
     }
 }

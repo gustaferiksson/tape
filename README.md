@@ -29,7 +29,7 @@ It works alongside Teams, Zoom, Meet or anything else that makes sound. Tape nev
 | **Crash safe** | The file is written in fragments, so a crash or power loss loses at most about 10 seconds, and Tape recovers the file on next launch. |
 | **Device changes** | Plug in headphones or switch microphones mid-call and Tape follows the system default input, keeping audio in sync. |
 | **Quiet** | No notifications, no windows unless you ask. Quitting or logging out mid-recording saves the file first. |
-| **Settings** | Save folder, launch at login and updates. |
+| **Settings** | Save folder, a global shortcut to start and stop recording, launch at login and updates. |
 | **Updates** | Checks GitHub Releases and installs new versions in place, never during a recording. |
 
 If the menu bar icon is hidden, open Tape again from Finder or Spotlight: idle, it shows Settings, and while recording, a small window with the elapsed time and a Stop button.

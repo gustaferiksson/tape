@@ -41,6 +41,22 @@ struct GeneralSettings: View {
             }
 
             Section {
+                LabeledContent {
+                    ShortcutRecorder(combination: $settings.recordShortcut, isCapturing: $settings.isCapturingShortcut)
+                } label: {
+                    Text("Record and Stop")
+                    Text("Starts or stops a recording from any app.")
+                }
+                if settings.isShortcutTaken, let shortcut = settings.recordShortcut {
+                    Text("\(shortcut.displayName) is used by another app. Choose another.")
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                }
+            } header: {
+                Text("Keyboard Shortcut")
+            }
+
+            Section {
                 Toggle(isOn: $settings.reducesEcho) {
                     Text("Reduce Echo")
                     Text("Removes other people’s voices from your microphone when you’re on speakers. Experimental.")
@@ -91,7 +107,7 @@ struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
-        .frame(height: 496)
+        .frame(height: 600)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             loginStatus = SMAppService.mainApp.status
         }
