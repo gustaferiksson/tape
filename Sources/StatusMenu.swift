@@ -175,11 +175,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     @objc private func toggleRecording() {
         menu.cancelTracking()
-        if recorder.startedAt == nil {
-            Task { await recorder.start() }
-        } else if recorder.elapsed > 0 {
-            Task { await recorder.stop() }
-        }
+        Task { await recorder.toggle() }
     }
 
     @objc private func toggleReduceEcho() {

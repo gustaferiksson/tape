@@ -68,7 +68,7 @@ There is no onboarding window, no notification, and no post-recording window. Re
 | Idle | Settings, as today |
 | Recording | The recording window: one line saying what's recording ("Recording audio" or `Recording "Microsoft Teams" and audio`), the elapsed time in monospaced digits, and a default-button **Stop Recording** (Return). Closes itself when the recording stops. Standard close button, no minimise or zoom |
 
-Why a separate window rather than a Stop row in Settings: Settings holds rarely changed preferences (HIG) and its General form is long; a live control buried in it is hard to find, and the window title would still read "General". The window is one tiny SwiftUI view reusing the menu's state, and it never appears unless asked for. Starting a recording without the icon isn't covered in v1; App Intents "Record Audio" and "Stop Recording" are the v1.x complement (§11).
+Why a separate window rather than a Stop row in Settings: Settings holds rarely changed preferences (HIG) and its General form is long; a live control buried in it is hard to find, and the window title would still read "General". The window is one tiny SwiftUI view reusing the menu's state, and it never appears unless asked for. Starting a recording without the icon is what the optional global shortcut is for (§11).
 
 ## 4. Menu
 
@@ -284,9 +284,9 @@ The recovered file keeps its original name. The status line reads: Recovered "Ta
 
 ## 11. Keyboard
 
-- **No global shortcut in v1.** Hand-rolling `RegisterEventHotKey` is small, but it also needs a recorder UI, conflict handling, and a setting. That's not trivial, and it's against "easy".
+- **Global shortcut, off by default.** Settings › General › Keyboard Shortcut records one combination that starts a recording when idle and stops it while recording, from any app, the same as clicking the Record row. It's registered with Carbon's `RegisterEventHotKey`, which needs no Accessibility permission, so it adds no prompt. A combination needs at least one of ⌃⌥⇧⌘ plus a letter, digit, Space, Return, Tab or F1–F12; ⌫ clears it and Esc cancels. The shortcut is unregistered while the field is capturing, so pressing the current one re-records it instead of starting a recording. If registering it fails (another app holds it), Settings says so under the field. Presses while starting or saving are ignored.
 - The menu's own keys apply only while it's open: arrows, Return, ⌘, ⌘Q and Esc (§4).
-- **v1.x:** App Intents "Record Audio" and "Stop Recording". These give people a Shortcuts or Spotlight hotkey with no custom code, plus a way to *start* a recording when the icon is hidden (the recording window in §3 only covers stopping). Tape would be the right app for a Control Center control next (rinse already has the pattern).
+- **v1.x:** App Intents "Record Audio" and "Stop Recording", for Shortcuts and Spotlight. Tape would be the right app for a Control Center control next (rinse already has the pattern).
 
 ## 12. Settings
 
@@ -297,6 +297,7 @@ Two tabs, grouped `Form`s, rinse's layout.
 | Section | Control | Notes |
 |---|---|---|
 | Recordings | Save to: folder pop-up showing "Tape (Movies)", with Choose… and Show in Finder | Applies from the next recording. Desktop, Documents, Downloads, external drives and network volumes each trigger one macOS folder-access prompt on first write. Tape triggers it right after Choose… (a test write), so it never appears mid-call |
+| Keyboard Shortcut | Record and Stop: a shortcut field, "None" by default (§11) | Applies immediately |
 | Microphone | Toggle: Reduce Echo, **off by default** until spike 3 passes in a real call. Description: "Removes other people's voices from your microphone when you're on speakers. Experimental." Footer: "Applies from the next recording." | See §14 |
 | Permissions | Microphone row, System Audio row (§5) | tinecast `PermissionRow` style |
 | (none) | Launch at login | rinse's `SMAppService` block, including the "Approval needed" state |
@@ -337,7 +338,7 @@ Removed or never added: Show menu bar icon (§3), audio format and quality, file
 - Separate mic and system tracks, stereo, quality settings
 - Pause and resume
 - Camera overlay, area selection, click highlighting, system-audio-only or mic-only modes
-- A global hotkey, App Intents, a Control Center control (v1.x candidates)
+- App Intents, a Control Center control (v1.x candidates)
 - Notifications
 - Detecting call start and auto-recording
 - Per-app audio capture
