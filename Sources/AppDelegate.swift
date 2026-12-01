@@ -34,7 +34,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         statusMenu.install()
-        registerRecordShortcut()
+        let settings = AppSettings.shared
+        Task { [recorder] in
+            for await (shortcut, isCapturing) in Observations({ (settings.recordShortcut, settings.isCapturingShortcut) }) {
+                recordHotKey = nil
+                settings.isShortcutTaken = false
+                guard let shortcut, !isCapturing else { continue }
+                recordHotKey = HotKey(keyCode: shortcut.keyCode, modifiers: shortcut.carbonModifiers) {
+                    Task { await recorder.toggle() }
+                }
+                settings.isShortcutTaken = recordHotKey == nil
+            }
+        }
         updater.isInstallBlocked = { [recorder] in recorder.isActive }
         updater.start()
         Task { await recorder.recoverInterruptedRecording() }
@@ -50,21 +61,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 MainActor.assumeIsolated { recorder.refreshPermissions() }
             },
         ]
-    }
-
-    private func registerRecordShortcut() {
-        let settings = AppSettings.shared
-        Task { [recorder] in
-            for await (shortcut, isCapturing) in Observations({ (settings.recordShortcut, settings.isCapturingShortcut) }) {
-                recordHotKey = nil
-                settings.isShortcutTaken = false
-                guard let shortcut, !isCapturing else { continue }
-                recordHotKey = HotKey(keyCode: shortcut.keyCode, modifiers: shortcut.carbonModifiers) {
-                    Task { await recorder.toggle() }
-                }
-                settings.isShortcutTaken = recordHotKey == nil
-            }
-        }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

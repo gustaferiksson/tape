@@ -38,6 +38,7 @@ struct ShortcutRecorder: View {
             }
         }
         .onDisappear(perform: stopCapturing)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stopCapturing() }
     }
 
     private func startCapturing() {
