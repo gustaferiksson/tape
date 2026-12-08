@@ -30,6 +30,10 @@ struct TranscriptionSettings: View {
                         Text("Run on")
                         Text("Automatic picks the faster one for the model.")
                     }
+                    Toggle(isOn: $settings.transcribesDuringRecording) {
+                        Text("Transcribe during recordings")
+                        Text("Transcribes the finished part every few minutes, so the transcript is ready sooner after a call. Shares the GPU or Neural Engine with your call app.")
+                    }
                     status
                 }
             }

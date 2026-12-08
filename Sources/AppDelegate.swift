@@ -34,7 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         if let run = TranscribeRun.arguments {
-            Task { await TranscribeRun.run(audio: run.audio, root: run.root) }
+            Task { await TranscribeRun.run(audio: run.audio, root: run.root, catchUp: run.catchUp) }
             return
         }
         #endif

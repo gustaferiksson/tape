@@ -25,6 +25,8 @@ final class AppSettings {
 
     var transcribes: Bool { didSet { store.set(transcribes, forKey: "transcribe") } }
 
+    var transcribesDuringRecording: Bool { didSet { store.set(transcribesDuringRecording, forKey: "transcribeDuringRecording") } }
+
     var transcriptionModel: String? { didSet { store.set(transcriptionModel, forKey: "transcriptionModel") } }
 
     var transcriptionCompute: String? { didSet { store.set(transcriptionCompute, forKey: "transcriptionCompute") } }
@@ -42,6 +44,7 @@ final class AppSettings {
         customFolder = store.string(forKey: "saveFolder").map { URL(filePath: $0, directoryHint: .isDirectory) }
         reducesEcho = store.bool(forKey: "reduceEcho")
         transcribes = store.bool(forKey: "transcribe")
+        transcribesDuringRecording = store.bool(forKey: "transcribeDuringRecording")
         transcriptionModel = store.string(forKey: "transcriptionModel")
         transcriptionCompute = store.string(forKey: "transcriptionCompute")
         recordShortcut = store.string(forKey: "recordShortcut").flatMap(KeyCombination.init)

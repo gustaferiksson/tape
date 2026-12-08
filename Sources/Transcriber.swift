@@ -51,6 +51,16 @@ final class Transcriber {
     private(set) var fraction = 0.0
     private(set) var failed: Set<URL> = []
 
+    private struct CatchUp {
+        var resume = 0.0
+        var nextPass = 180
+    }
+
+    private struct HelperRun {
+        let succeeded: Bool
+        let resume: Double?
+    }
+
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let recorder: Recorder
     @ObservationIgnored private let root: URL
@@ -58,6 +68,8 @@ final class Transcriber {
     @ObservationIgnored private var installTarget: String?
     @ObservationIgnored private var installTask: Task<Void, Never>?
     @ObservationIgnored private var runTask: Task<Void, Never>?
+    @ObservationIgnored private var catchUpTask: Task<Void, Never>?
+    @ObservationIgnored private var catchUps: [URL: CatchUp] = [:]
     @ObservationIgnored private var process: Process?
 
     var selectedModel: Model? {
@@ -80,6 +92,11 @@ final class Transcriber {
         Task {
             for await isActive in Observations({ recorder.isActive }) where !isActive {
                 runNext()
+            }
+        }
+        Task {
+            for await _ in Observations({ (recorder.elapsed, settings.transcribesDuringRecording) }) {
+                catchUp()
             }
         }
     }
@@ -131,11 +148,14 @@ final class Transcriber {
 
     private func disable() {
         queue = []
+        catchUps = [:]
         failed = []
         transcribing = nil
         installTarget = nil
         install = .notInstalled
         runTask?.cancel()
+        catchUpTask?.cancel()
+        catchUpTask = nil
         process?.terminate()
         let previous = installTask
         previous?.cancel()
@@ -176,15 +196,76 @@ final class Transcriber {
     }
 
     private func runNext() {
-        guard transcribing == nil, install == .ready, !recorder.isActive, let model = selectedModel, !queue.isEmpty else { return }
+        guard transcribing == nil, catchUpTask == nil, install == .ready, !recorder.isActive, let model = selectedModel, !queue.isEmpty else { return }
         let recording = queue.removeFirst()
         transcribing = recording
         fraction = 0
         runTask = Task { await transcribe(recording, with: model) }
     }
 
+    private func catchUp() {
+        guard settings.transcribes, settings.transcribesDuringRecording, install == .ready, transcribing == nil, catchUpTask == nil,
+              recorder.isRecording, let recording = recorder.recordingURL?.standardizedFileURL, let model = selectedModel
+        else { return }
+
+        var state = catchUps[recording] ?? CatchUp()
+        guard recorder.elapsed >= state.nextPass else { return }
+
+        state.nextPass = recorder.elapsed + 180
+        catchUps[recording] = state
+        let end = Double(recorder.elapsed - 10)
+        guard end - state.resume >= 60 else { return }
+
+        catchUpTask = Task { await transcribeCatchUp(recording, from: state.resume, to: end, with: model) }
+    }
+
+    private func transcribeCatchUp(_ recording: URL, from start: Double, to end: Double, with model: Model) async {
+        let chunk = root.appending(path: ".chunk-\(recording.deletingPathExtension().lastPathComponent).txt")
+        defer { try? FileManager.default.removeItem(at: chunk) }
+        let run = await runHelper(on: recording, output: chunk, window: ["\(start)", "\(end)"], with: model)
+
+        guard !Task.isCancelled else { return }
+        catchUpTask = nil
+        if run.succeeded, let resume = run.resume, appendToWorkFile(of: recording, from: chunk) {
+            catchUps[recording]?.resume = resume
+        }
+        runNext()
+    }
+
     private func transcribe(_ recording: URL, with model: Model) async {
         let output = recording.deletingPathExtension().appendingPathExtension("txt")
+        let state = catchUps[recording]
+        let chunk = state == nil ? output : root.appending(path: ".chunk-\(recording.deletingPathExtension().lastPathComponent).txt")
+        let run = await runHelper(on: recording, output: chunk, window: state.map { ["\($0.resume)", "final"] } ?? [], with: model)
+
+        guard !Task.isCancelled else { return }
+        process = nil
+        transcribing = nil
+        var succeeded = run.succeeded && FileManager.default.fileExists(atPath: chunk.path)
+        if succeeded, state != nil {
+            succeeded = appendToWorkFile(of: recording, from: chunk, writingTo: output)
+        }
+        if state != nil {
+            catchUps[recording] = nil
+            try? FileManager.default.removeItem(at: chunk)
+            try? FileManager.default.removeItem(at: workFile(of: recording))
+        }
+        if !succeeded { failed.insert(recording) }
+        runNext()
+    }
+
+    private func workFile(of recording: URL) -> URL {
+        root.appending(path: ".catchup-\(recording.deletingPathExtension().lastPathComponent).txt")
+    }
+
+    private func appendToWorkFile(of recording: URL, from chunk: URL, writingTo destination: URL? = nil) -> Bool {
+        let work = workFile(of: recording)
+        guard let added = try? String(contentsOf: chunk, encoding: .utf8) else { return false }
+        let existing = (try? String(contentsOf: work, encoding: .utf8)) ?? ""
+        return (try? (existing + added).write(to: destination ?? work, atomically: true, encoding: .utf8)) != nil
+    }
+
+    private func runHelper(on recording: URL, output: URL, window: [String], with model: Model) async -> HelperRun {
         let helper = Process()
         // sandbox-exec execs the helper in place, so the OS denies it any network access for its whole life.
         helper.executableURL = URL(filePath: "/usr/bin/sandbox-exec")
@@ -196,29 +277,24 @@ final class Transcriber {
             recording.path,
             output.path,
             settings.transcriptionCompute ?? model.compute,
-        ]
+        ] + window
         helper.qualityOfService = .utility
         let stdout = Pipe()
         helper.standardOutput = stdout
 
+        var resume: Double?
         if (try? helper.run()) != nil {
             try? stdout.fileHandleForWriting.close()
             process = helper
             var lines = stdout.fileHandleForReading.bytes.lines.makeAsyncIterator()
             while let line = try? await lines.next() {
+                if line.hasPrefix("resume ") { resume = Double(line.dropFirst(7)) }
                 guard line.hasPrefix("progress "), let value = Double(line.dropFirst(9)) else { continue }
                 fraction = value
             }
             helper.waitUntilExit()
         }
-
-        guard !Task.isCancelled else { return }
-        process = nil
-        transcribing = nil
-        if helper.terminationStatus != 0 || !FileManager.default.fileExists(atPath: output.path) {
-            failed.insert(recording)
-        }
-        runNext()
+        return HelperRun(succeeded: helper.terminationStatus == 0, resume: resume)
     }
 
     nonisolated private static var downloadsHelper: Bool {

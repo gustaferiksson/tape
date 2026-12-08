@@ -80,22 +80,33 @@ enum LabelSnapshot {
 
 @MainActor
 enum TranscribeRun {
-    nonisolated static let arguments: (audio: URL, root: URL)? = {
+    nonisolated static let arguments: (audio: URL, root: URL, catchUp: Bool)? = {
         let arguments = CommandLine.arguments
         guard let index = arguments.firstIndex(of: "-transcribe"), arguments.count > index + 2 else { return nil }
-        return (URL(filePath: arguments[index + 1]), URL(filePath: arguments[index + 2], directoryHint: .isDirectory))
+        return (URL(filePath: arguments[index + 1]), URL(filePath: arguments[index + 2], directoryHint: .isDirectory), arguments.contains("-catchUp"))
     }()
 
-    static func run(audio: URL, root: URL) async {
+    static func run(audio: URL, root: URL, catchUp: Bool) async {
         NSApp.setActivationPolicy(.prohibited)
         setvbuf(stdout, nil, _IOLBF, 0)
         let output = audio.deletingPathExtension().appendingPathExtension("txt")
         try? FileManager.default.removeItem(at: output)
         let settings = AppSettings.shared
         settings.transcribes = true
-        let transcriber = Transcriber(settings: settings, recorder: Recorder(settings: settings), root: root)
+        let recorder = Recorder(settings: settings)
+        let transcriber = Transcriber(settings: settings, recorder: recorder, root: root)
         transcriber.start()
         transcriber.download()
+        if catchUp {
+            settings.transcribesDuringRecording = true
+            let work = root.appending(path: ".catchup-\(audio.deletingPathExtension().lastPathComponent).txt")
+            while transcriber.install != .ready { try? await Task.sleep(for: .seconds(1)) }
+            recorder.simulate(since: .now.addingTimeInterval(-290), microphone: nil, notice: nil, recording: audio)
+            print("catch-up pass running")
+            while !FileManager.default.fileExists(atPath: work.path) { try? await Task.sleep(for: .seconds(1)) }
+            print("work file: \((try? String(contentsOf: work, encoding: .utf8))?.split(separator: "\n").count ?? 0) lines")
+            recorder.simulate(since: nil, microphone: nil, notice: nil)
+        }
         transcriber.enqueue(audio)
         for await (install, current, fraction, failed) in Observations({ (transcriber.install, transcriber.transcribing, transcriber.fraction, transcriber.failed) }) {
             if case .failed(let message) = install {
