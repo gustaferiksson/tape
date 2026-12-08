@@ -21,6 +21,7 @@ final class Recorder {
     private(set) var notice: Notice?
     private(set) var microphoneName: String?
     private(set) var isSavingToFallback = false
+    private(set) var recordingURL: URL?
     private(set) var lastRecording: URL? {
         didSet { settings.store.set(lastRecording?.path, forKey: "lastRecording") }
     }
@@ -30,7 +31,6 @@ final class Recorder {
     @ObservationIgnored private var session: CaptureSession?
     @ObservationIgnored private var sessionID: UUID?
     @ObservationIgnored private var lastDiskCheck = Date.distantPast
-    @ObservationIgnored private var recordingURL: URL?
     @ObservationIgnored private var recordingVolume = ""
     @ObservationIgnored private var fallbackFrom: String?
     @ObservationIgnored private var timer: Timer?
@@ -168,8 +168,9 @@ final class Recorder {
     }
 
     #if DEBUG
-    func simulate(since: Date?, microphone: String?, notice: Notice?) {
+    func simulate(since: Date?, microphone: String?, notice: Notice?, recording: URL? = nil) {
         phase = since.map { .recording(since: $0) } ?? .idle
+        recordingURL = recording
         elapsed = since.map { Int(Date.now.timeIntervalSince($0)) } ?? 0
         microphoneName = microphone
         self.notice = notice

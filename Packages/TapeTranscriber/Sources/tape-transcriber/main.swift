@@ -20,15 +20,22 @@ func timestamp(_ seconds: Float) -> String {
 setvbuf(stdout, nil, _IOLBF, 0)
 
 let arguments = Array(CommandLine.arguments.dropFirst())
-guard arguments.count == 5, ["gpu", "neural-engine"].contains(arguments[4]) else {
-    fail("usage: tape-transcriber <model-folder> <tokenizer-folder> <audio-path> <output-path> gpu|neural-engine")
+guard arguments.count == 5 || arguments.count == 7, ["gpu", "neural-engine"].contains(arguments[4]) else {
+    fail("usage: tape-transcriber <model-folder> <tokenizer-folder> <audio-path> <output-path> gpu|neural-engine [<start-seconds> <end-seconds|final>]")
 }
 let (modelFolder, tokenizerFolder, audioPath, outputPath) = (arguments[0], arguments[1], arguments[2], arguments[3])
 let computeUnits: MLComputeUnits = arguments[4] == "gpu" ? .cpuAndGPU : .cpuAndNeuralEngine
 
+var window: (start: Float, end: Float?)?
+if arguments.count == 7 {
+    guard let start = Float(arguments[5]), arguments[6] == "final" || Float(arguments[6]) != nil else { fail("start and end must be seconds, end may be final") }
+    window = (start, Float(arguments[6]))
+}
+
 do {
     let audioFile = try AVAudioFile(forReading: URL(fileURLWithPath: audioPath))
-    let duration = Float(Double(audioFile.length) / audioFile.processingFormat.sampleRate)
+    let fileDuration = Float(Double(audioFile.length) / audioFile.processingFormat.sampleRate)
+    let duration = window.map { ($0.end ?? fileDuration) - $0.start } ?? fileDuration
 
     let whisperKit = try await WhisperKit(WhisperKitConfig(
         modelFolder: modelFolder,
@@ -52,26 +59,34 @@ do {
         if isNew { print("progress \(Double(percent) / 100)") }
     }
 
-    let results = try await whisperKit.transcribe(
-        audioPath: audioPath,
-        audioInputOptions: AudioInputOptions(audioLoadingMode: .incremental),
-        decodeOptions: DecodingOptions(
-            task: .transcribe,
-            language: nil,
-            usePrefillPrompt: true,
-            detectLanguage: true,
-            skipSpecialTokens: true,
-            chunkingStrategy: .vad
-        )
+    let decodeOptions = DecodingOptions(
+        task: .transcribe,
+        language: nil,
+        usePrefillPrompt: true,
+        detectLanguage: true,
+        skipSpecialTokens: true,
+        chunkingStrategy: .vad
     )
+    let offset = window?.start ?? 0
+    let results: [TranscriptionResult]
+    if let window {
+        let buffer = try AudioProcessor.loadAudio(fromPath: audioPath, startTime: Double(window.start), endTime: window.end.map(Double.init))
+        results = try await whisperKit.transcribe(audioArray: AudioProcessor.convertBufferToArray(buffer: buffer), decodeOptions: decodeOptions)
+    } else {
+        results = try await whisperKit.transcribe(
+            audioPath: audioPath,
+            audioInputOptions: AudioInputOptions(audioLoadingMode: .incremental),
+            decodeOptions: decodeOptions
+        )
+    }
 
-    let lines = results
+    var segments = results
         .flatMap(\.segments)
         .sorted { $0.start < $1.start }
-        .compactMap { segment -> String? in
-            let text = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            return text.isEmpty ? nil : "[\(timestamp(segment.start))] \(text)"
-        }
+        .filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    let dropped = window?.end == nil ? nil : segments.popLast()
+
+    let lines = segments.map { "[\(timestamp(offset + $0.start))] \($0.text.trimmingCharacters(in: .whitespacesAndNewlines))" }
 
     let output = URL(fileURLWithPath: outputPath)
     let temporary = output.deletingLastPathComponent().appendingPathComponent(".\(output.lastPathComponent).\(UUID().uuidString).tmp")
@@ -82,6 +97,7 @@ do {
         fail("could not move transcript to \(outputPath): \(String(cString: strerror(errno)))")
     }
 
+    if let end = window?.end { print("resume \(dropped.map { offset + $0.start } ?? end)") }
     print("progress 1.0")
 } catch {
     fail("\(error)")
