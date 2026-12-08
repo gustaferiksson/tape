@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SettingsTab: String {
-    case general, about
+    case general, transcription, about
 }
 
 struct SettingsView: View {
@@ -12,6 +12,9 @@ struct SettingsView: View {
         TabView(selection: $tab) {
             Tab("General", systemImage: "gearshape", value: .general) {
                 GeneralSettings(settings: settings)
+            }
+            Tab("Transcription", systemImage: "captions.bubble", value: .transcription) {
+                TranscriptionSettings(settings: settings)
             }
             Tab("About", systemImage: "info.circle", value: .about) {
                 AboutSettings()
