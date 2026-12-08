@@ -179,8 +179,11 @@ final class Transcriber {
     private func transcribe(_ recording: URL, with model: Model) async {
         let output = recording.deletingPathExtension().appendingPathExtension("txt")
         let helper = Process()
-        helper.executableURL = root.appending(path: "tape-transcriber")
+        // sandbox-exec execs the helper in place, so the OS denies it any network access for its whole life.
+        helper.executableURL = URL(filePath: "/usr/bin/sandbox-exec")
         helper.arguments = [
+            "-p", "(version 1)(allow default)(deny network*)",
+            root.appending(path: "tape-transcriber").path,
             root.appending(path: "Models/\(model.id)").path,
             root.appending(path: "Tokenizers").path,
             recording.path,

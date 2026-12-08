@@ -362,11 +362,11 @@ Opt-in, off by default (Settings › General › Transcription). When on, each r
 
 | Part | Decision |
 |---|---|
-| Engine | WhisperKit (Core ML Whisper) inside `tape-transcriber`, a separate helper executable (`Packages/TapeTranscriber`, built by `transcriber.sh`), so the app keeps zero third-party packages. The app runs it with `Process` at utility priority, one recording at a time |
+| Engine | WhisperKit (Core ML Whisper) inside `tape-transcriber`, a separate helper executable (`Packages/TapeTranscriber`, built by `transcriber.sh`), so the app keeps zero third-party packages. The app runs it with `Process` at utility priority, one recording at a time, inside `sandbox-exec` with a profile that denies all network access |
 | Storage | `~/Library/Application Support/Tape/Transcription/`: the helper, `helper-version`, `Models/<id>/` and a shared `Tokenizers/`. Turning transcription off cancels any work and deletes the whole folder |
 | Helper download | From the GitHub release of the running version (`TapeTranscriber-<version>.zip`), checked with `codesign --verify` against team `82K3YC8HVF` and identifier `dev.gustaf.tape.transcriber`, and fetched again when the app version changes. Local and Debug builds never download it and use the one `./transcriber.sh --install` puts there |
 | Model download | Plain GETs from Hugging Face at a commit pinned in `Resources/TranscriptionModels.json`, every file checked for size and SHA-256 before the model folder is renamed into place. Choosing another model removes the old one |
 | When it runs | Only when the model is ready and no recording is active. Recordings saved earlier wait in the queue, so a call is never slowed by it |
 | Failure | The helper exiting non-zero marks that recording "Transcription failed" in the menu until the next launch. Try Again in Settings retries a failed install |
 
-**Privacy.** Audio and transcripts never leave the Mac. The only network traffic is the opt-in download of the helper from GitHub Releases and of the model from Hugging Face, both verified. The helper itself runs offline.
+**Privacy.** Audio and transcripts never leave the Mac. The only network traffic is the opt-in download of the helper from GitHub Releases and of the model from Hugging Face, both verified. The helper runs inside a sandbox that denies all network access, so macOS itself guarantees transcription never reaches the network.

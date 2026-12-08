@@ -22,7 +22,7 @@ The tag sets the version (`v0.2.0` → `CFBundleShortVersionString` `0.2.0`); th
 number. The updater depends on three things staying in lockstep: the repo `gustaferiksson/tape`, the tag format
 `v<version>`, and the asset name `Tape-<version>.zip` (the workflow's `name: Tape`).
 
-The transcription helper is a second asset, `TapeTranscriber-<version>.zip` (from `transcriber.sh`), which the app downloads by its own version when a person turns transcription on. CI doesn't build or attach it yet, which is a follow-up.
+The transcription helper is a second asset, `TapeTranscriber-<version>.zip` (from `transcriber.sh`), which the app downloads by its own version when a person turns transcription on. The `transcriber` job in `release.yml` builds, signs and notarizes it after the release job and attaches it to the same release, so for a few minutes after a tag the release has no helper yet.
 
 ## One-time setup
 

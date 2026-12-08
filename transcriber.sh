@@ -19,8 +19,8 @@ MARKETING_VERSION="${MARKETING_VERSION:-$(git describe --tags --always --dirty 2
 PACKAGE=Packages/TapeTranscriber
 
 echo "▸ Building tape-transcriber (Release)…"
-swift build --package-path "$PACKAGE" -c release
-BIN_DIR="$(swift build --package-path "$PACKAGE" -c release --show-bin-path)"
+swift build --package-path "$PACKAGE" -c release --force-resolved-versions
+BIN_DIR="$(swift build --package-path "$PACKAGE" -c release --force-resolved-versions --show-bin-path)"
 
 BUNDLES=( "$BIN_DIR"/*.bundle )
 if [[ -e "${BUNDLES[0]}" ]]; then
