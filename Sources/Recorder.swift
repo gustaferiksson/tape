@@ -28,6 +28,7 @@ final class Recorder {
 
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored var onSave: (URL) -> Void = { _ in }
+    @ObservationIgnored var levelsFile: (URL) -> URL? = { _ in nil }
     @ObservationIgnored private var session: CaptureSession?
     @ObservationIgnored private var sessionID: UUID?
     @ObservationIgnored private var lastDiskCheck = Date.distantPast
@@ -83,13 +84,14 @@ final class Recorder {
         settings.store.set(["path": url.path, "pid": Int(getpid())], forKey: "inProgressRecording")
         let id = UUID()
         sessionID = id
-        let session = try? CaptureSession(url: url, probesTap: settings.store.bool(forKey: "systemAudioConfirmed"), makeEchoCanceller: settings.reducesEcho ? EchoCanceller.init : nil) { [weak self] event in
+        let session = try? CaptureSession(url: url, levelsURL: levelsFile(url), probesTap: settings.store.bool(forKey: "systemAudioConfirmed"), makeEchoCanceller: settings.reducesEcho ? EchoCanceller.init : nil) { [weak self] event in
             Task { @MainActor in self?.handle(event, from: id) }
         }
         guard let session, (try? await session.start()) != nil else {
             sessionID = nil
             _ = await session?.finish()
             try? FileManager.default.removeItem(at: url)
+            if let levels = levelsFile(url) { try? FileManager.default.removeItem(at: levels) }
             settings.store.removeObject(forKey: "inProgressRecording")
             notice = .stopped(.audioFailed)
             phase = .idle
@@ -129,6 +131,7 @@ final class Recorder {
         if hadSystemAudio { settings.store.set(true, forKey: "systemAudioConfirmed") }
         if ((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) < Self.minimumAudioFileBytes {
             try? FileManager.default.removeItem(at: url)
+            if let levels = levelsFile(url) { try? FileManager.default.removeItem(at: levels) }
         } else {
             lastRecording = url
             onSave(url)

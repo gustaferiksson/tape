@@ -44,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard settings.transcribes else { return }
             transcriber.enqueue(url)
         }
+        recorder.levelsFile = { [transcriber] url in settings.transcribes ? transcriber.levelsFile(of: url) : nil }
         transcriber.start()
         Task { [recorder] in
             for await (shortcut, isCapturing) in Observations({ (settings.recordShortcut, settings.isCapturingShortcut) }) {

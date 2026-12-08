@@ -54,8 +54,10 @@ final class CaptureSession: @unchecked Sendable {
     private var isFinished = false
     private var drainTimer: DispatchSourceTimer?
     private let silence = [Float](repeating: 0, count: 4096)
+    private var speakerLevels = SpeakerLevels()
+    private let levelsFile: FileHandle?
 
-    init(url: URL, probesTap: Bool, makeEchoCanceller: (@Sendable (Double) -> EchoCanceller)?, onEvent: @escaping @Sendable (CaptureEvent) -> Void) throws {
+    init(url: URL, levelsURL: URL?, probesTap: Bool, makeEchoCanceller: (@Sendable (Double) -> EchoCanceller)?, onEvent: @escaping @Sendable (CaptureEvent) -> Void) throws {
         writer = try AVAssetWriter(outputURL: url, fileType: .m4a)
         writer.movieFragmentInterval = CMTime(seconds: 10, preferredTimescale: 600)
         writer.initialMovieFragmentInterval = CMTime(seconds: 1, preferredTimescale: 600)
@@ -71,6 +73,11 @@ final class CaptureSession: @unchecked Sendable {
             throw CaptureError("Couldn’t describe the output format.")
         }
         self.outputFormat = outputFormat
+        levelsFile = levelsURL.flatMap { levels in
+            try? FileManager.default.createDirectory(at: levels.deletingLastPathComponent(), withIntermediateDirectories: true)
+            FileManager.default.createFile(atPath: levels.path, contents: nil)
+            return try? FileHandle(forWritingTo: levels)
+        }
         resampler = Resampler(outputFormat: outputFormat)
         self.probesTap = probesTap
         self.makeEchoCanceller = makeEchoCanceller
@@ -122,6 +129,7 @@ final class CaptureSession: @unchecked Sendable {
                 drain()
                 if let echoCanceller { append(resampler.convert(echoCanceller.flush(), rate: echoCanceller.sampleRate)) }
                 append(resampler.flush())
+                try? levelsFile?.close()
                 isFinished = true
                 if writer.status == .writing { input.markAsFinished() }
                 done.resume()
@@ -310,6 +318,10 @@ final class CaptureSession: @unchecked Sendable {
     }
 
     private func mix<Plane: AccelerateBuffer & Sequence<Float>>(system: Plane, microphone: Plane, rate: Double) {
+        if let levelsFile {
+            let levels = speakerLevels.add(microphone: microphone, system: system, sampleRate: rate)
+            if !levels.isEmpty { try? levelsFile.write(contentsOf: SpeakerLevels.encode(levels)) }
+        }
         guard let makeEchoCanceller else {
             append(resampler.convert(vDSP.add(system, microphone), rate: rate))
             return
