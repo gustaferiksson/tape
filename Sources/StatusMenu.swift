@@ -40,10 +40,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private let settings: AppSettings
     private let updater: AppUpdater
     private let recent: RecentRecordings
+    private let transcriber: Transcriber
     private var statusItem: NSStatusItem?
 
-    init(recorder: Recorder, settings: AppSettings, updater: AppUpdater, recent: RecentRecordings) {
+    init(recorder: Recorder, settings: AppSettings, updater: AppUpdater, recent: RecentRecordings, transcriber: Transcriber) {
         self.recorder = recorder
+        self.transcriber = transcriber
         self.settings = settings
         self.updater = updater
         self.recent = recent
@@ -101,7 +103,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         }
         items += [.separator(), reduceEchoItem(), .separator(), .sectionHeader(title: "Recent")]
         if let recordings = recent.items {
-            items += recordings.isEmpty ? [disabledItem("No recordings yet.")] : recordings.map(recentItem)
+            items += recordings.isEmpty ? [disabledItem("No recordings yet.")] : recordings.flatMap(recentItems)
         }
         items += [actionItem("Show All Recordings…", #selector(openRecordingsFolder)), .separator()]
         if let staged = updater.staged {
@@ -142,12 +144,31 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         return item
     }
 
-    private func recentItem(_ recording: RecentRecordings.Item) -> NSMenuItem {
-        let item = actionItem(Self.dateFormatter.string(from: recording.startedAt), #selector(openRecording), value: recording.url)
-        item.subtitle = recording.duration.map(ElapsedTime.clock)
+    private func recentItems(_ recording: RecentRecordings.Item) -> [NSMenuItem] {
+        let title = Self.dateFormatter.string(from: recording.startedAt)
+        let transcriptStatus = if transcriber.transcribing == recording.url {
+            "Transcribing \(Int(transcriber.fraction * 100))%"
+        } else if transcriber.failed.contains(recording.url) {
+            "Transcription failed"
+        } else {
+            nil as String?
+        }
+        let subtitle = [recording.duration.map(ElapsedTime.clock), transcriptStatus].compactMap { $0 }
+
+        let item = actionItem(title, #selector(openRecording), value: recording.url)
+        item.subtitle = subtitle.isEmpty ? nil : subtitle.joined(separator: " · ")
         item.image = Self.recentBadge
         if #available(macOS 27, *) { item.preferredImageVisibility = .visible }
-        return item
+
+        let transcript = recording.url.deletingPathExtension().appendingPathExtension("txt")
+        guard FileManager.default.fileExists(atPath: transcript.path) else { return [item] }
+        let alternate = actionItem(title, #selector(openRecording), value: transcript)
+        alternate.subtitle = "Transcript"
+        alternate.image = Self.recentBadge
+        alternate.isAlternate = true
+        alternate.keyEquivalentModifierMask = .option
+        if #available(macOS 27, *) { alternate.preferredImageVisibility = .visible }
+        return [item, alternate]
     }
 
     private func viewItem(_ view: NSView) -> NSMenuItem {

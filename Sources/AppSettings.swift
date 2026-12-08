@@ -6,7 +6,7 @@ import TapeCore
 final class AppSettings {
     static let shared: AppSettings = {
         #if DEBUG
-        if SettingsSnapshot.output != nil || LabelSnapshot.output != nil || MenuSnapshot.output != nil {
+        if SettingsSnapshot.output != nil || LabelSnapshot.output != nil || MenuSnapshot.output != nil || TranscribeRun.arguments != nil {
             let suite = "dev.gustaf.tape.snapshot"
             UserDefaults.standard.removePersistentDomain(forName: suite)
             return AppSettings(store: UserDefaults(suiteName: suite) ?? .standard)
@@ -23,6 +23,12 @@ final class AppSettings {
 
     var reducesEcho: Bool { didSet { store.set(reducesEcho, forKey: "reduceEcho") } }
 
+    var transcribes: Bool { didSet { store.set(transcribes, forKey: "transcribe") } }
+
+    var transcriptionModel: String? { didSet { store.set(transcriptionModel, forKey: "transcriptionModel") } }
+
+    var transcriptionCompute: String? { didSet { store.set(transcriptionCompute, forKey: "transcriptionCompute") } }
+
     var recordShortcut: KeyCombination? { didSet { store.set(recordShortcut?.description, forKey: "recordShortcut") } }
 
     var isCapturingShortcut = false
@@ -35,6 +41,9 @@ final class AppSettings {
         self.store = store
         customFolder = store.string(forKey: "saveFolder").map { URL(filePath: $0, directoryHint: .isDirectory) }
         reducesEcho = store.bool(forKey: "reduceEcho")
+        transcribes = store.bool(forKey: "transcribe")
+        transcriptionModel = store.string(forKey: "transcriptionModel")
+        transcriptionCompute = store.string(forKey: "transcriptionCompute")
         recordShortcut = store.string(forKey: "recordShortcut").flatMap(KeyCombination.init)
     }
 }

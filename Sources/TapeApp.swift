@@ -9,6 +9,7 @@ struct TapeApp: App {
         Settings {
             SettingsView(settings: .shared)
                 .environment(appDelegate.updater)
+                .environment(appDelegate.transcriber)
         }
     }
 }

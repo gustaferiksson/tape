@@ -7,13 +7,22 @@ import TapeCore
 enum SettingsSnapshot {
     nonisolated static let output = UserDefaults.standard.string(forKey: "settingsSnapshot").map { URL(filePath: $0) }
 
-    static func capture(to output: URL, updater: AppUpdater) async {
+    static func capture(to output: URL, updater: AppUpdater, transcriber: Transcriber) async {
         SnapshotCapture.prepare()
         let base = output.deletingPathExtension().path
-        let general = GeneralSettings(settings: .shared).environment(updater).frame(width: 480)
-        guard await SnapshotCapture.write(general, title: "General", to: URL(filePath: "\(base)-general.png")),
-              await SnapshotCapture.write(AboutSettings().frame(width: 480), title: "About", to: URL(filePath: "\(base)-about.png"))
-        else { fail(#line) }
+        let general = GeneralSettings(settings: .shared).environment(updater).environment(transcriber).frame(width: 480)
+        guard await SnapshotCapture.write(general, title: "General", to: URL(filePath: "\(base)-general.png")) else { fail(#line) }
+        AppSettings.shared.transcribes = true
+        let states: [(String, Transcriber.Install)] = [
+            ("downloading", .downloading(0.42)),
+            ("ready", .ready),
+            ("failed", .failed("Run ./transcriber.sh --install to install the helper.")),
+        ]
+        for (name, install) in states {
+            transcriber.simulate(install: install)
+            guard await SnapshotCapture.write(general, title: "General", to: URL(filePath: "\(base)-general-transcription-\(name).png")) else { fail(#line) }
+        }
+        guard await SnapshotCapture.write(AboutSettings().frame(width: 480), title: "About", to: URL(filePath: "\(base)-about.png")) else { fail(#line) }
         exit(0)
     }
 }
@@ -67,14 +76,51 @@ enum LabelSnapshot {
 }
 
 @MainActor
+enum TranscribeRun {
+    nonisolated static let arguments: (audio: URL, root: URL)? = {
+        let arguments = CommandLine.arguments
+        guard let index = arguments.firstIndex(of: "-transcribe"), arguments.count > index + 2 else { return nil }
+        return (URL(filePath: arguments[index + 1]), URL(filePath: arguments[index + 2], directoryHint: .isDirectory))
+    }()
+
+    static func run(audio: URL, root: URL) async {
+        NSApp.setActivationPolicy(.prohibited)
+        setvbuf(stdout, nil, _IOLBF, 0)
+        let output = audio.deletingPathExtension().appendingPathExtension("txt")
+        try? FileManager.default.removeItem(at: output)
+        let settings = AppSettings.shared
+        settings.transcribes = true
+        let transcriber = Transcriber(settings: settings, recorder: Recorder(settings: settings), root: root)
+        transcriber.start()
+        transcriber.enqueue(audio)
+        for await (install, current, fraction, failed) in Observations({ (transcriber.install, transcriber.transcribing, transcriber.fraction, transcriber.failed) }) {
+            if case .failed(let message) = install {
+                print("error: \(message)")
+                exit(1)
+            }
+            if failed.contains(audio.standardizedFileURL) {
+                print("error: transcription failed")
+                exit(1)
+            }
+            if case .downloading(let progress) = install { print("download \(Int(progress * 100))%") }
+            if current != nil { print("transcribing \(Int(fraction * 100))%") }
+            if install == .ready, current == nil, FileManager.default.fileExists(atPath: output.path) {
+                print("transcript: \(output.path)")
+                exit(0)
+            }
+        }
+    }
+}
+
+@MainActor
 enum MenuSnapshot {
     nonisolated static let output = UserDefaults.standard.string(forKey: "menuSnapshot").map { URL(filePath: $0, directoryHint: .isDirectory) }
 
     // Off screen only the custom-view rows and item images can be drawn; standard items are printed as an outline.
-    static func capture(to directory: URL, recorder: Recorder, updater: AppUpdater, recent: RecentRecordings) async {
+    static func capture(to directory: URL, recorder: Recorder, updater: AppUpdater, recent: RecentRecordings, transcriber: Transcriber) async {
         SnapshotCapture.prepare()
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let statusMenu = StatusMenu(recorder: recorder, settings: .shared, updater: updater, recent: recent)
+        let statusMenu = StatusMenu(recorder: recorder, settings: .shared, updater: updater, recent: recent, transcriber: transcriber)
         let today = Calendar.current.startOfDay(for: .now)
         let recordings = [
             RecentRecordings.Item(url: URL(filePath: "/a.m4a"), startedAt: today.addingTimeInterval(13 * 3600 + 120), duration: 1451),
@@ -91,6 +137,7 @@ enum MenuSnapshot {
             ("notice", nil, .microphoneDenied, nil, recordings, nil, true, "MacBook Pro Microphone"),
             ("notice-info", nil, .fellBack(folder: "Call Recordings"), nil, recordings, nil, true, "MacBook Pro Microphone"),
             ("update", nil, nil, "0.3.0", recordings, nil, true, "MacBook Pro Microphone"),
+            ("transcription", nil, nil, nil, recordings, nil, false, "MacBook Pro Microphone"),
             ("empty", nil, nil, nil, [], nil, false, "MacBook Pro Microphone"),
             ("no-microphone", nil, nil, nil, recordings, nil, false, nil),
         ]
@@ -98,6 +145,8 @@ enum MenuSnapshot {
             recorder.simulate(since: scenario.since, microphone: scenario.since == nil ? nil : "AirPods Pro", notice: scenario.notice)
             updater.simulateStaged(scenario.staged)
             recent.simulate(scenario.items)
+            let isTranscription = scenario.name == "transcription"
+            transcriber.simulate(install: .ready, transcribing: isTranscription ? recordings[0].url : nil, fraction: 0.4, failed: isTranscription ? [recordings[1].url] : [])
             AppSettings.shared.reducesEcho = scenario.reducesEcho
             statusMenu.microphone.simulate(scenario.microphone)
             statusMenu.rebuild()

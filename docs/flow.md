@@ -5,7 +5,7 @@ Tape is a local-only menu bar recorder for calls. It records system audio and yo
 - macOS 26.0 deployment target, matching rinse and tidy. Nothing used here needs 27: process taps date from 14.2 and `SCContentSharingPicker` from 14.
 - SwiftUI views, no Dock icon (`LSUIElement`), no third-party packages. AppKit only where SwiftUI has no equivalent: the status item and its menu (§4). Liquid Glass through system components only.
 - Not sandboxed, like rinse. Hardened runtime with `com.apple.security.device.audio-input`.
-- The only network access is the existing GitHub releases `AppUpdater`.
+- The only network access is the existing GitHub releases `AppUpdater`, plus the opt-in transcription downloads (§17).
 - Sizes, padding and radii are multiples of 4 pt.
 
 ## 1. Surfaces
@@ -125,6 +125,10 @@ Only the rows that can't be standard items are custom views: Record (badge, live
 - **Record and Stop close the menu**, like any menu item. The label is the confirmation: it gains the time when recording starts and drops it when it stops. Reopen the menu to see the mic line or the new file at the top of Recent.
 - The first Record shows the macOS microphone prompt (§5).
 - The idle line reads only Core Audio metadata (`kAudioHardwarePropertyDefaultInputDevice`, then the device's `kAudioObjectPropertyName`). It never opens the device or starts IO, so it needs no microphone permission and never prompts; nothing touches capture before Record. It's the system default input, which is the device a recording uses, with or without Reduce Echo.
+
+### Recent rows
+
+While a Recent recording is being transcribed, its subtitle reads "24:11 · Transcribing 40%" (read when the menu opens), and "24:11 · Transcription failed" if it failed this session. When a transcript `.txt` sits next to a recording, a standard alternate item follows its row (`isAlternate`, Option): holding Option swaps the row to "Transcript" and opens the `.txt`. Only `.m4a` and `.mov` files are Recent rows, so a transcript never becomes one.
 
 ### Status line
 
@@ -299,6 +303,7 @@ Two tabs, grouped `Form`s, rinse's layout.
 | Recordings | Save to: folder pop-up showing "Tape (Movies)", with Choose… and Show in Finder | Applies from the next recording. Desktop, Documents, Downloads, external drives and network volumes each trigger one macOS folder-access prompt on first write. Tape triggers it right after Choose… (a test write), so it never appears mid-call |
 | Keyboard Shortcut | Record and Stop: a shortcut field, "None" by default (§11) | Applies immediately |
 | Microphone | Toggle: Reduce Echo, **off by default** until spike 3 passes in a real call. Description: "Removes other people's voices from your microphone when you're on speakers. Experimental." Footer: "Applies from the next recording." | See §14 |
+| Transcription | Toggle: Transcribe recordings, **off by default**. Description: "Writes a text file next to each recording, on this Mac only." When on: a Model pop-up ("Large v3 Turbo (629.5 MB)"), a Run on pop-up (Automatic, the default, GPU or Neural Engine) and a status row (a progress bar with "Downloading… 42%", "Ready", or the error in red with Try Again). Footer: "Turning this off deletes the downloaded model." | See §17 |
 | Permissions | Microphone row, System Audio row (§5) | tinecast `PermissionRow` style |
 | (none) | Launch at login | rinse's `SMAppService` block, including the "Approval needed" state |
 | Updates | rinse's Updates section unchanged | |
@@ -333,7 +338,7 @@ Removed or never added: Show menu bar icon (§3), audio format and quality, file
 
 ## 15. Out of scope for v1
 
-- AI transcription or summaries, uploading, any network use besides updates
+- AI summaries, uploading, any network use besides updates and the opt-in transcription downloads (§17)
 - Editing, trimming, a recordings library, playback inside Tape
 - Separate mic and system tracks, stereo, quality settings
 - Pause and resume
@@ -350,3 +355,18 @@ Removed or never added: Show menu bar icon (§3), audio format and quality, file
 - Unexpected stops are shown passively in the menu (§4, §7). No notifications.
 - Default folder `~/Movies/Tape`.
 - Tape always records the system default input. There's no microphone picker in v1: it follows whatever System Settings › Sound uses, including changes mid-recording.
+
+## 17. Transcription
+
+Opt-in, off by default (Settings › General › Transcription). When on, each recording gets a `.txt` transcript next to it, with the same name: `[0:00] Hej och välkommen…`, one line per segment with its start time. The language is detected per recording.
+
+| Part | Decision |
+|---|---|
+| Engine | WhisperKit (Core ML Whisper) inside `tape-transcriber`, a separate helper executable (`Packages/TapeTranscriber`, built by `transcriber.sh`), so the app keeps zero third-party packages. The app runs it with `Process` at utility priority, one recording at a time, inside `sandbox-exec` with a profile that denies all network access. The encoder and decoder run on whichever unit the catalog marks fastest for the model (`compute` in `TranscriptionModels.json`): the Neural Engine for Large v3 Turbo, whose compressed weights run twice as fast there as on the GPU, and the GPU for Large v3, where it is about 40% faster (M3 Pro). Run on overrides it. The first run after switching recompiles the model for that unit |
+| Storage | `~/Library/Application Support/Tape/Transcription/`: the helper, `helper-version`, `Models/<id>/` and a shared `Tokenizers/`. Turning transcription off cancels any work and deletes the whole folder |
+| Helper download | From the GitHub release of the running version (`TapeTranscriber-<version>.zip`), checked with `codesign --verify` against team `82K3YC8HVF` and identifier `dev.gustaf.tape.transcriber`, and fetched again when the app version changes. Local and Debug builds never download it and use the one `./transcriber.sh --install` puts there |
+| Model download | Plain GETs from Hugging Face at a commit pinned in `Resources/TranscriptionModels.json`, every file checked for size and SHA-256 before the model folder is renamed into place. Choosing another model removes the old one |
+| When it runs | Only when the model is ready and no recording is active. Recordings saved earlier wait in the queue, so a call is never slowed by it |
+| Failure | The helper exiting non-zero marks that recording "Transcription failed" in the menu until the next launch. Try Again in Settings retries a failed install |
+
+**Privacy.** Audio and transcripts never leave the Mac. The only network traffic is the opt-in download of the helper from GitHub Releases and of the model from Hugging Face, both verified. The helper runs inside a sandbox that denies all network access, so macOS itself guarantees transcription never reaches the network.
