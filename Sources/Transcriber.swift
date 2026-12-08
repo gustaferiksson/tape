@@ -1,0 +1,315 @@
+import CryptoKit
+import Foundation
+import Observation
+
+@MainActor @Observable
+final class Transcriber {
+    enum Install: Equatable, Sendable {
+        case notInstalled
+        case downloading(Double)
+        case ready
+        case failed(String)
+    }
+
+    struct Model: Decodable, Identifiable, Sendable {
+        let id: String
+        let name: String
+        let bytes: Int64
+        let files: [File]
+        let tokenizer: Tokenizer
+    }
+
+    struct File: Decodable, Sendable {
+        let path: String
+        let url: URL
+        let bytes: Int64
+        let sha256: String
+    }
+
+    struct Tokenizer: Decodable, Sendable {
+        let files: [File]
+    }
+
+    private struct Catalog: Decodable {
+        let models: [Model]
+    }
+
+    static let models: [Model] = {
+        guard let url = Bundle.main.url(forResource: "TranscriptionModels", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let catalog = try? JSONDecoder().decode(Catalog.self, from: data)
+        else { return [] }
+        return catalog.models
+    }()
+
+    nonisolated static let defaultRoot = URL.applicationSupportDirectory.appending(path: "Tape/Transcription", directoryHint: .isDirectory)
+    nonisolated private static let helperRequirement = "=anchor apple generic and certificate leaf[subject.OU] = \"82K3YC8HVF\" and identifier \"dev.gustaf.tape.transcriber\""
+
+    private(set) var install = Install.notInstalled
+    private(set) var transcribing: URL?
+    private(set) var fraction = 0.0
+    private(set) var failed: Set<URL> = []
+
+    @ObservationIgnored private let settings: AppSettings
+    @ObservationIgnored private let recorder: Recorder
+    @ObservationIgnored private let root: URL
+    @ObservationIgnored private var queue: [URL] = []
+    @ObservationIgnored private var installTarget: String?
+    @ObservationIgnored private var installTask: Task<Void, Never>?
+    @ObservationIgnored private var runTask: Task<Void, Never>?
+    @ObservationIgnored private var process: Process?
+
+    var selectedModel: Model? {
+        Self.models.first { $0.id == settings.transcriptionModel } ?? Self.models.first
+    }
+
+    init(settings: AppSettings, recorder: Recorder, root: URL = Transcriber.defaultRoot) {
+        self.settings = settings
+        self.recorder = recorder
+        self.root = root
+    }
+
+    func start() {
+        let settings = settings, recorder = recorder
+        Task {
+            for await _ in Observations({ (settings.transcribes, settings.transcriptionModel) }) {
+                sync()
+            }
+        }
+        Task {
+            for await isActive in Observations({ recorder.isActive }) where !isActive {
+                runNext()
+            }
+        }
+    }
+
+    func enqueue(_ recording: URL) {
+        let recording = recording.standardizedFileURL
+        guard recording != transcribing, !queue.contains(recording) else { return }
+        failed.remove(recording)
+        queue.append(recording)
+        runNext()
+    }
+
+    func retryInstall() {
+        installTarget = nil
+        sync()
+    }
+
+    func terminate() {
+        process?.terminate()
+    }
+
+    #if DEBUG
+    func simulate(install: Install, transcribing: URL? = nil, fraction: Double = 0, failed: Set<URL> = []) {
+        self.install = install
+        self.transcribing = transcribing
+        self.fraction = fraction
+        self.failed = failed
+    }
+    #endif
+
+    private func sync() {
+        guard settings.transcribes, let model = selectedModel else { return disable() }
+        guard installTarget != model.id else { return }
+        installTarget = model.id
+        install = .downloading(0)
+        let previous = installTask
+        previous?.cancel()
+        installTask = Task {
+            await previous?.value
+            await runInstall(model)
+        }
+    }
+
+    private func disable() {
+        queue = []
+        failed = []
+        transcribing = nil
+        installTarget = nil
+        install = .notInstalled
+        runTask?.cancel()
+        process?.terminate()
+        let previous = installTask
+        previous?.cancel()
+        let root = root
+        installTask = Task {
+            await previous?.value
+            try? FileManager.default.removeItem(at: root)
+        }
+    }
+
+    private func runInstall(_ model: Model) async {
+        do {
+            try await Self.installHelper(root: root)
+            try await Self.installModel(model, root: root) { [weak self] fraction in
+                Task { @MainActor in self?.advance(to: fraction) }
+            }
+            guard !Task.isCancelled else { return }
+            prune(keeping: model.id)
+            install = .ready
+            runNext()
+        } catch {
+            guard !Task.isCancelled else { return }
+            install = .failed(error.localizedDescription)
+        }
+    }
+
+    private func advance(to fraction: Double) {
+        guard case .downloading(let current) = install, fraction >= current + 0.01 else { return }
+        install = .downloading(fraction)
+    }
+
+    private func prune(keeping id: String) {
+        let models = root.appending(path: "Models", directoryHint: .isDirectory)
+        let entries = (try? FileManager.default.contentsOfDirectory(atPath: models.path)) ?? []
+        for entry in entries where entry != id {
+            try? FileManager.default.removeItem(at: models.appending(path: entry))
+        }
+    }
+
+    private func runNext() {
+        guard transcribing == nil, install == .ready, !recorder.isActive, let model = selectedModel, !queue.isEmpty else { return }
+        let recording = queue.removeFirst()
+        transcribing = recording
+        fraction = 0
+        runTask = Task { await transcribe(recording, with: model) }
+    }
+
+    private func transcribe(_ recording: URL, with model: Model) async {
+        let output = recording.deletingPathExtension().appendingPathExtension("txt")
+        let helper = Process()
+        helper.executableURL = root.appending(path: "tape-transcriber")
+        helper.arguments = [
+            root.appending(path: "Models/\(model.id)").path,
+            root.appending(path: "Tokenizers").path,
+            recording.path,
+            output.path,
+        ]
+        helper.qualityOfService = .utility
+        let stdout = Pipe()
+        helper.standardOutput = stdout
+
+        if (try? helper.run()) != nil {
+            try? stdout.fileHandleForWriting.close()
+            process = helper
+            var lines = stdout.fileHandleForReading.bytes.lines.makeAsyncIterator()
+            while let line = try? await lines.next() {
+                guard line.hasPrefix("progress "), let value = Double(line.dropFirst(9)) else { continue }
+                fraction = value
+            }
+            helper.waitUntilExit()
+        }
+
+        guard !Task.isCancelled else { return }
+        process = nil
+        transcribing = nil
+        if helper.terminationStatus != 0 || !FileManager.default.fileExists(atPath: output.path) {
+            failed.insert(recording)
+        }
+        runNext()
+    }
+
+    nonisolated private static var downloadsHelper: Bool {
+        #if DEBUG
+        false
+        #else
+        !AppUpdater.currentVersion.hasSuffix("-local")
+        #endif
+    }
+
+    @concurrent nonisolated private static func installHelper(root: URL) async throws {
+        let fileManager = FileManager.default
+        let helper = root.appending(path: "tape-transcriber")
+        let versionFile = root.appending(path: "helper-version")
+        let isInstalled = fileManager.isExecutableFile(atPath: helper.path)
+        guard downloadsHelper else {
+            guard isInstalled else { throw UpdateFailure("Run ./transcriber.sh --install to install the helper.") }
+            return
+        }
+        let version = AppUpdater.currentVersion
+        if isInstalled, (try? String(contentsOf: versionFile, encoding: .utf8)) == version { return }
+
+        let staging = root.appending(path: ".helper-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try fileManager.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: staging) }
+
+        let zipURL = URL(string: "https://github.com/gustaferiksson/tape/releases/download/v\(version)/TapeTranscriber-\(version).zip")!
+        let (download, response) = try await URLSession.shared.download(from: zipURL)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateFailure("The transcription helper download failed.") }
+        let zip = staging.appending(path: "TapeTranscriber.zip")
+        try fileManager.moveItem(at: download, to: zip)
+        guard AppUpdater.run("/usr/bin/ditto", ["-x", "-k", zip.path, staging.path]) else { throw UpdateFailure("Couldn’t unpack the transcription helper.") }
+
+        let unpacked = staging.appending(path: "tape-transcriber")
+        guard AppUpdater.run("/usr/bin/codesign", ["--verify", "--strict", "-R", helperRequirement, unpacked.path]) else {
+            throw UpdateFailure("The transcription helper failed signature checks.")
+        }
+        try? fileManager.removeItem(at: helper)
+        try fileManager.moveItem(at: unpacked, to: helper)
+        try version.write(to: versionFile, atomically: true, encoding: .utf8)
+    }
+
+    @concurrent nonisolated private static func installModel(_ model: Model, root: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
+        let fileManager = FileManager.default
+        let models = root.appending(path: "Models", directoryHint: .isDirectory)
+        let destination = models.appending(path: model.id, directoryHint: .isDirectory)
+        let partial = models.appending(path: ".\(model.id).partial", directoryHint: .isDirectory)
+
+        for file in model.tokenizer.files {
+            let target = root.appending(path: "Tokenizers").appending(path: file.path)
+            let size = (try? target.resourceValues(forKeys: [.fileSizeKey]).fileSize).flatMap { $0 }
+            if size == Int(file.bytes) { continue }
+            try await download(file, to: target) { _ in }
+        }
+        guard !fileManager.fileExists(atPath: destination.path) else { return }
+
+        try? fileManager.removeItem(at: partial)
+        try fileManager.createDirectory(at: partial, withIntermediateDirectories: true)
+        do {
+            var verified: Int64 = 0
+            for file in model.files {
+                let base = verified
+                try await download(file, to: partial.appending(path: file.path)) { written in
+                    progress(Double(base + written) / Double(model.bytes))
+                }
+                verified += file.bytes
+            }
+            try fileManager.moveItem(at: partial, to: destination)
+        } catch {
+            try? fileManager.removeItem(at: partial)
+            throw error
+        }
+    }
+
+    @concurrent nonisolated private static func download(_ file: File, to target: URL, written: @escaping @Sendable (Int64) -> Void) async throws {
+        let fileManager = FileManager.default
+        let session = URLSession(configuration: .default)
+        defer { session.finishTasksAndInvalidate() }
+        let poller = Task {
+            while !Task.isCancelled {
+                written(await session.allTasks.map(\.countOfBytesReceived).reduce(0, +))
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+        }
+        defer { poller.cancel() }
+        let (temporary, response) = try await session.download(from: file.url)
+        defer { try? fileManager.removeItem(at: temporary) }
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateFailure("Downloading \(file.path) failed.") }
+
+        let handle = try FileHandle(forReadingFrom: temporary)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        var size: Int64 = 0
+        while let chunk = try handle.read(upToCount: 1 << 22), !chunk.isEmpty {
+            hasher.update(data: chunk)
+            size += Int64(chunk.count)
+        }
+        let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        guard size == file.bytes, digest == file.sha256 else { throw UpdateFailure("\(file.path) didn’t match its checksum.") }
+
+        try fileManager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? fileManager.removeItem(at: target)
+        try fileManager.moveItem(at: temporary, to: target)
+    }
+}

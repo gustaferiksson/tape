@@ -26,6 +26,7 @@ final class Recorder {
     }
 
     @ObservationIgnored private let settings: AppSettings
+    @ObservationIgnored var onSave: (URL) -> Void = { _ in }
     @ObservationIgnored private var session: CaptureSession?
     @ObservationIgnored private var sessionID: UUID?
     @ObservationIgnored private var lastDiskCheck = Date.distantPast
@@ -130,6 +131,7 @@ final class Recorder {
             try? FileManager.default.removeItem(at: url)
         } else {
             lastRecording = url
+            onSave(url)
         }
         notice = reason.map(Notice.stopped)
             ?? fallbackFrom.map { Notice.fellBack(folder: $0) }

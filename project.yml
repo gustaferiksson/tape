@@ -27,6 +27,7 @@ targets:
       - path: Sources
       # XcodeGen has no `resources` key; the asset catalog must be listed as a source.
       - path: Resources/Assets.xcassets
+      - path: Resources/TranscriptionModels.json
     dependencies:
       - package: TapeCore
     entitlements:

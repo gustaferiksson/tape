@@ -211,7 +211,7 @@ final class AppUpdater {
         return plist["CFBundleShortVersionString"] as? String
     }
 
-    nonisolated private static func run(_ tool: String, _ arguments: [String]) -> Bool {
+    nonisolated static func run(_ tool: String, _ arguments: [String]) -> Bool {
         let process = Process()
         process.executableURL = URL(filePath: tool)
         process.arguments = arguments
@@ -268,7 +268,7 @@ final class AppUpdater {
     """
 }
 
-private struct UpdateFailure: LocalizedError {
+struct UpdateFailure: LocalizedError {
     let errorDescription: String?
 
     init(_ message: String) {

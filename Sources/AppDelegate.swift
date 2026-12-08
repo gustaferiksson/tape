@@ -6,7 +6,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let updater = AppUpdater()
     let recorder = Recorder(settings: .shared)
     private(set) lazy var recent = RecentRecordings(settings: .shared, recorder: recorder)
-    private lazy var statusMenu = StatusMenu(recorder: recorder, settings: .shared, updater: updater, recent: recent)
+    private(set) lazy var transcriber = Transcriber(settings: .shared, recorder: recorder)
+    private lazy var statusMenu = StatusMenu(recorder: recorder, settings: .shared, updater: updater, recent: recent, transcriber: transcriber)
     private var observers: [NSObjectProtocol] = []
     private var recordHotKey: HotKey?
     private lazy var recordingWindow: NSWindow = {
@@ -21,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
         if let output = SettingsSnapshot.output {
-            Task { await SettingsSnapshot.capture(to: output, updater: updater) }
+            Task { await SettingsSnapshot.capture(to: output, updater: updater, transcriber: transcriber) }
             return
         }
         if let output = LabelSnapshot.output {
@@ -29,12 +30,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         if let output = MenuSnapshot.output {
-            Task { await MenuSnapshot.capture(to: output, recorder: recorder, updater: updater, recent: recent) }
+            Task { await MenuSnapshot.capture(to: output, recorder: recorder, updater: updater, recent: recent, transcriber: transcriber) }
+            return
+        }
+        if let run = TranscribeRun.arguments {
+            Task { await TranscribeRun.run(audio: run.audio, root: run.root) }
             return
         }
         #endif
         statusMenu.install()
         let settings = AppSettings.shared
+        recorder.onSave = { [transcriber] url in
+            guard settings.transcribes else { return }
+            transcriber.enqueue(url)
+        }
+        transcriber.start()
         Task { [recorder] in
             for await (shortcut, isCapturing) in Observations({ (settings.recordShortcut, settings.isCapturingShortcut) }) {
                 recordHotKey = nil
@@ -81,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        transcriber.terminate()
         updater.installOnQuit()
     }
 

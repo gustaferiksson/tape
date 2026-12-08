@@ -4,6 +4,7 @@ import SwiftUI
 struct GeneralSettings: View {
     @Bindable var settings: AppSettings
     @Environment(AppUpdater.self) private var updater
+    @Environment(Transcriber.self) private var transcriber
     @State private var loginStatus = SMAppService.mainApp.status
     @State private var loginError: String?
     @State private var folderError: String?
@@ -69,6 +70,25 @@ struct GeneralSettings: View {
             }
 
             Section {
+                Toggle(isOn: $settings.transcribes) {
+                    Text("Transcribe recordings")
+                    Text("Writes a text file next to each recording, on this Mac only.")
+                }
+                if settings.transcribes {
+                    Picker("Model", selection: Binding(get: { transcriber.selectedModel?.id ?? "" }, set: { settings.transcriptionModel = $0 })) {
+                        ForEach(Transcriber.models) { model in
+                            Text("\(model.name) (\(ByteCountFormatter.string(fromByteCount: model.bytes, countStyle: .file)))").tag(model.id)
+                        }
+                    }
+                    transcriptionStatus
+                }
+            } header: {
+                Text("Transcription")
+            } footer: {
+                Text("Turning this off deletes the downloaded model.")
+            }
+
+            Section {
                 Toggle("Launch at login", isOn: Binding(
                     get: { loginStatus == .enabled || loginStatus == .requiresApproval },
                     set: setLaunchAtLogin
@@ -108,9 +128,28 @@ struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
-        .frame(height: 600)
+        .frame(height: 800)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             loginStatus = SMAppService.mainApp.status
+        }
+    }
+
+    @ViewBuilder private var transcriptionStatus: some View {
+        if case .downloading(let fraction) = transcriber.install {
+            HStack(spacing: 8) {
+                ProgressView(value: fraction)
+                    .controlSize(.small)
+                    .frame(width: 96)
+                Text("Downloading… \(Int(fraction * 100))%").font(.callout).foregroundStyle(.secondary)
+            }
+        } else if transcriber.install == .ready {
+            Text("Ready").font(.callout).foregroundStyle(.secondary)
+        } else if case .failed(let message) = transcriber.install {
+            HStack {
+                Text(message).font(.callout).foregroundStyle(.red)
+                Spacer()
+                Button("Try Again", action: transcriber.retryInstall)
+            }
         }
     }
 
