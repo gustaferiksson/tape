@@ -9,11 +9,15 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/argmaxinc/argmax-oss-swift", exact: "1.1.1"),
+        .package(path: "../TapeCore"),
     ],
     targets: [
         .executableTarget(
             name: "tape-transcriber",
-            dependencies: [.product(name: "WhisperKit", package: "argmax-oss-swift")]
+            dependencies: [
+                .product(name: "WhisperKit", package: "argmax-oss-swift"),
+                .product(name: "TapeCore", package: "TapeCore"),
+            ]
         ),
     ]
 )

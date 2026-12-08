@@ -2,6 +2,7 @@ import AVFoundation
 import CoreML
 import Foundation
 import os
+import TapeCore
 import WhisperKit
 
 func fail(_ message: String) -> Never {
@@ -19,9 +20,15 @@ func timestamp(_ seconds: Float) -> String {
 
 setvbuf(stdout, nil, _IOLBF, 0)
 
-let arguments = Array(CommandLine.arguments.dropFirst())
+var arguments = Array(CommandLine.arguments.dropFirst())
+var levels: [SpeakerLevels.Level] = []
+if let flag = arguments.firstIndex(of: "--levels"), flag + 1 < arguments.count {
+    guard let data = FileManager.default.contents(atPath: arguments[flag + 1]) else { fail("could not read \(arguments[flag + 1])") }
+    levels = SpeakerLevels.decode(data)
+    arguments.removeSubrange(flag...flag + 1)
+}
 guard arguments.count == 5 || arguments.count == 7, ["gpu", "neural-engine"].contains(arguments[4]) else {
-    fail("usage: tape-transcriber <model-folder> <tokenizer-folder> <audio-path> <output-path> gpu|neural-engine [<start-seconds> <end-seconds|final>]")
+    fail("usage: tape-transcriber <model-folder> <tokenizer-folder> <audio-path> <output-path> gpu|neural-engine [<start-seconds> <end-seconds|final>] [--levels <levels-path>]")
 }
 let (modelFolder, tokenizerFolder, audioPath, outputPath) = (arguments[0], arguments[1], arguments[2], arguments[3])
 let computeUnits: MLComputeUnits = arguments[4] == "gpu" ? .cpuAndGPU : .cpuAndNeuralEngine
@@ -86,7 +93,10 @@ do {
         .filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     let dropped = window?.end == nil ? nil : segments.popLast()
 
-    let lines = segments.map { "[\(timestamp(offset + $0.start))] \($0.text.trimmingCharacters(in: .whitespacesAndNewlines))" }
+    let lines = segments.map { segment in
+        let speaker = SpeakerLevels.speaker(in: levels, from: Double(offset + segment.start), to: Double(offset + segment.end))
+        return "[\(timestamp(offset + segment.start))] \(speaker.map { "\($0.rawValue): " } ?? "")\(segment.text.trimmingCharacters(in: .whitespacesAndNewlines))"
+    }
 
     let output = URL(fileURLWithPath: outputPath)
     let temporary = output.deletingLastPathComponent().appendingPathComponent(".\(output.lastPathComponent).\(UUID().uuidString).tmp")

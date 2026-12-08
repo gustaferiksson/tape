@@ -250,8 +250,13 @@ final class Transcriber {
             try? FileManager.default.removeItem(at: chunk)
             try? FileManager.default.removeItem(at: workFile(of: recording))
         }
+        if succeeded { try? FileManager.default.removeItem(at: levelsFile(of: recording)) }
         if !succeeded { failed.insert(recording) }
         runNext()
+    }
+
+    func levelsFile(of recording: URL) -> URL {
+        root.appending(path: ".levels-\(recording.deletingPathExtension().lastPathComponent)")
     }
 
     private func workFile(of recording: URL) -> URL {
@@ -277,7 +282,7 @@ final class Transcriber {
             recording.path,
             output.path,
             settings.transcriptionCompute ?? model.compute,
-        ] + window
+        ] + window + (FileManager.default.fileExists(atPath: levelsFile(of: recording).path) ? ["--levels", levelsFile(of: recording).path] : [])
         helper.qualityOfService = .utility
         let stdout = Pipe()
         helper.standardOutput = stdout
