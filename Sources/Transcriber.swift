@@ -83,6 +83,11 @@ final class Transcriber {
     }
 
     func start() {
+        let entries = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
+        for entry in entries where [".levels-", ".catchup-", ".chunk-"].contains(where: entry.hasPrefix) {
+            try? FileManager.default.removeItem(at: root.appending(path: entry))
+        }
+
         let settings = settings, recorder = recorder
         Task {
             for await _ in Observations({ (settings.transcribes, settings.transcriptionModel) }) {
