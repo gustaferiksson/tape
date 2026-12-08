@@ -10,17 +10,20 @@ enum SettingsSnapshot {
     static func capture(to output: URL, updater: AppUpdater, transcriber: Transcriber) async {
         SnapshotCapture.prepare()
         let base = output.deletingPathExtension().path
-        let general = GeneralSettings(settings: .shared).environment(updater).environment(transcriber).frame(width: 480)
+        let general = GeneralSettings(settings: .shared).environment(updater).frame(width: 480)
         guard await SnapshotCapture.write(general, title: "General", to: URL(filePath: "\(base)-general.png")) else { fail(#line) }
+        let transcription = TranscriptionSettings(settings: .shared).environment(transcriber).frame(width: 480)
+        guard await SnapshotCapture.write(transcription, title: "Transcription", to: URL(filePath: "\(base)-transcription-off.png")) else { fail(#line) }
         AppSettings.shared.transcribes = true
         let states: [(String, Transcriber.Install)] = [
+            ("not-downloaded", .notInstalled),
             ("downloading", .downloading(0.42)),
             ("ready", .ready),
             ("failed", .failed("Run ./transcriber.sh --install to install the helper.")),
         ]
         for (name, install) in states {
             transcriber.simulate(install: install)
-            guard await SnapshotCapture.write(general, title: "General", to: URL(filePath: "\(base)-general-transcription-\(name).png")) else { fail(#line) }
+            guard await SnapshotCapture.write(transcription, title: "Transcription", to: URL(filePath: "\(base)-transcription-\(name).png")) else { fail(#line) }
         }
         guard await SnapshotCapture.write(AboutSettings().frame(width: 480), title: "About", to: URL(filePath: "\(base)-about.png")) else { fail(#line) }
         exit(0)
@@ -92,6 +95,7 @@ enum TranscribeRun {
         settings.transcribes = true
         let transcriber = Transcriber(settings: settings, recorder: Recorder(settings: settings), root: root)
         transcriber.start()
+        transcriber.download()
         transcriber.enqueue(audio)
         for await (install, current, fraction, failed) in Observations({ (transcriber.install, transcriber.transcribing, transcriber.fraction, transcriber.failed) }) {
             if case .failed(let message) = install {

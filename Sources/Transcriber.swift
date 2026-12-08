@@ -92,9 +92,16 @@ final class Transcriber {
         runNext()
     }
 
-    func retryInstall() {
-        installTarget = nil
-        sync()
+    func download() {
+        guard settings.transcribes, let model = selectedModel else { return }
+        installTarget = model.id
+        install = .downloading(0)
+        let previous = installTask
+        previous?.cancel()
+        installTask = Task {
+            await previous?.value
+            await runInstall(model)
+        }
     }
 
     func terminate() {
@@ -113,14 +120,13 @@ final class Transcriber {
     private func sync() {
         guard settings.transcribes, let model = selectedModel else { return disable() }
         guard installTarget != model.id else { return }
-        installTarget = model.id
-        install = .downloading(0)
-        let previous = installTask
-        previous?.cancel()
-        installTask = Task {
-            await previous?.value
-            await runInstall(model)
+        guard FileManager.default.fileExists(atPath: root.appending(path: "Models/\(model.id)").path) else {
+            installTarget = nil
+            installTask?.cancel()
+            install = .notInstalled
+            return
         }
+        download()
     }
 
     private func disable() {

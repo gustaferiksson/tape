@@ -15,7 +15,7 @@ Tape is a local-only menu bar recorder for calls. It records system audio and yo
 | Menu bar label | Idle: a glyph. Recording: a glyph plus the elapsed time |
 | Menu | `NSStatusItem` + `NSMenu` with SwiftUI custom-view rows, built like the system's Wi-Fi and Sound menus (§4). Idle, starting, recording and saving states of one layout |
 | System content picker | `SCContentSharingPicker`, opened by Record Screen…. Tape has no picker UI of its own |
-| Settings scene | `Settings` with a `TabView` of grouped `Form`s: General, About |
+| Settings scene | `Settings` with a `TabView` of grouped `Form`s: General, Transcription, About |
 | Recording window | A small window, shown only when Tape is reopened during a recording (§3) |
 | System prompts | Microphone, then System Audio Recording, each shown once by macOS |
 
@@ -294,7 +294,7 @@ The recovered file keeps its original name. The status line reads: Recovered "Ta
 
 ## 12. Settings
 
-Two tabs, grouped `Form`s, rinse's layout.
+Three tabs, grouped `Form`s, rinse's layout.
 
 **General**
 
@@ -303,10 +303,16 @@ Two tabs, grouped `Form`s, rinse's layout.
 | Recordings | Save to: folder pop-up showing "Tape (Movies)", with Choose… and Show in Finder | Applies from the next recording. Desktop, Documents, Downloads, external drives and network volumes each trigger one macOS folder-access prompt on first write. Tape triggers it right after Choose… (a test write), so it never appears mid-call |
 | Keyboard Shortcut | Record and Stop: a shortcut field, "None" by default (§11) | Applies immediately |
 | Microphone | Toggle: Reduce Echo, **off by default** until spike 3 passes in a real call. Description: "Removes other people's voices from your microphone when you're on speakers. Experimental." Footer: "Applies from the next recording." | See §14 |
-| Transcription | Toggle: Transcribe recordings, **off by default**. Description: "Writes a text file next to each recording, on this Mac only." When on: a Model pop-up ("Large v3 Turbo (629.5 MB)"), a Run on pop-up (Automatic, the default, GPU or Neural Engine) and a status row (a progress bar with "Downloading… 42%", "Ready", or the error in red with Try Again). Footer: "Turning this off deletes the downloaded model." | See §17 |
 | Permissions | Microphone row, System Audio row (§5) | tinecast `PermissionRow` style |
 | (none) | Launch at login | rinse's `SMAppService` block, including the "Approval needed" state |
 | Updates | rinse's Updates section unchanged | |
+
+**Transcription** (§17)
+
+| Section | Control | Notes |
+|---|---|---|
+| (none) | Toggle: Transcribe recordings, **off by default**. Description: "Writes a text file next to each recording when it stops." | The footer says what turning it on means: Whisper runs on this Mac, nothing is uploaded, it needs a one-time model download from Hugging Face and a small helper from Tape's GitHub releases, nothing downloads until Download is clicked, and turning it off deletes both |
+| Model (shown when on) | Model pop-up ("Large v3 Turbo (629.5 MB)"), Run on pop-up (Automatic, the default, GPU or Neural Engine), and a status row | Not downloaded: the size and a Download button. Then a progress bar with "Downloading… 42%", "Downloaded and ready.", or the error in red with Try Again |
 
 **About:** rinse's `AboutSettings`, with the tagline "Records your calls and screen, on this Mac only."
 
@@ -358,14 +364,14 @@ Removed or never added: Show menu bar icon (§3), audio format and quality, file
 
 ## 17. Transcription
 
-Opt-in, off by default (Settings › General › Transcription). When on, each recording gets a `.txt` transcript next to it, with the same name: `[0:00] Hej och välkommen…`, one line per segment with its start time. The language is detected per recording.
+Opt-in, off by default (Settings › Transcription). When on, each recording gets a `.txt` transcript next to it, with the same name: `[0:00] Hej och välkommen…`, one line per segment with its start time. The language is detected per recording.
 
 | Part | Decision |
 |---|---|
 | Engine | WhisperKit (Core ML Whisper) inside `tape-transcriber`, a separate helper executable (`Packages/TapeTranscriber`, built by `transcriber.sh`), so the app keeps zero third-party packages. The app runs it with `Process` at utility priority, one recording at a time, inside `sandbox-exec` with a profile that denies all network access. The encoder and decoder run on whichever unit the catalog marks fastest for the model (`compute` in `TranscriptionModels.json`): the Neural Engine for Large v3 Turbo, whose compressed weights run twice as fast there as on the GPU, and the GPU for Large v3, where it is about 40% faster (M3 Pro). Run on overrides it. The first run after switching recompiles the model for that unit |
 | Storage | `~/Library/Application Support/Tape/Transcription/`: the helper, `helper-version`, `Models/<id>/` and a shared `Tokenizers/`. Turning transcription off cancels any work and deletes the whole folder |
 | Helper download | From the GitHub release of the running version (`TapeTranscriber-<version>.zip`), checked with `codesign --verify` against team `82K3YC8HVF` and identifier `dev.gustaf.tape.transcriber`, and fetched again when the app version changes. Local and Debug builds never download it and use the one `./transcriber.sh --install` puts there |
-| Model download | Plain GETs from Hugging Face at a commit pinned in `Resources/TranscriptionModels.json`, every file checked for size and SHA-256 before the model folder is renamed into place. Choosing another model removes the old one |
+| Model download | Plain GETs from Hugging Face at a commit pinned in `Resources/TranscriptionModels.json`, every file checked for size and SHA-256 before the model folder is renamed into place. It starts only when the person clicks Download, never on turning transcription on or choosing a model. Choosing another model shows Download again, and the old model is removed once the new one is ready. The helper is the exception: after an app update it is fetched again silently, like the app update itself, because it must match the app version |
 | When it runs | Only when the model is ready and no recording is active. Recordings saved earlier wait in the queue, so a call is never slowed by it |
 | Failure | The helper exiting non-zero marks that recording "Transcription failed" in the menu until the next launch. Try Again in Settings retries a failed install |
 
