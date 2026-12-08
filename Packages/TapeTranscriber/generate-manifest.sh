@@ -10,11 +10,11 @@ HF="https://huggingface.co"
 MODEL_REPO="argmaxinc/whisperkit-coreml"
 TOKENIZER_FILES=( config.json tokenizer_config.json tokenizer.json )
 
-# id | display name | tokenizer repo (WhisperKit ModelUtilities.tokenizerNameForVariant)
+# id | display name | tokenizer repo (WhisperKit ModelUtilities.tokenizerNameForVariant) | fastest compute units on Apple silicon
 MODELS=(
-  "openai_whisper-large-v3-v20240930_626MB|Large v3 Turbo|openai/whisper-large-v3"
-  "openai_whisper-large-v3|Large v3|openai/whisper-large-v3"
-  "openai_whisper-small|Small|openai/whisper-small"
+  "openai_whisper-large-v3-v20240930_626MB|Large v3 Turbo|openai/whisper-large-v3|neural-engine"
+  "openai_whisper-large-v3|Large v3|openai/whisper-large-v3|gpu"
+  "openai_whisper-small|Small|openai/whisper-small|neural-engine"
 )
 
 WORK="$(mktemp -d)"
@@ -54,7 +54,7 @@ model_commit="$(commit_of "$MODEL_REPO")"
 : > "$WORK/models.jsonl"
 
 for entry in "${MODELS[@]}"; do
-  IFS='|' read -r id name tokenizer_repo <<< "$entry"
+  IFS='|' read -r id name tokenizer_repo compute <<< "$entry"
   echo "▸ $id" >&2
 
   tree "$MODEL_REPO" "$model_commit" "$id" true
@@ -67,10 +67,10 @@ for entry in "${MODELS[@]}"; do
   [[ "$(jq length <<< "$tokenizer_files")" == "${#TOKENIZER_FILES[@]}" ]] || { echo "missing tokenizer files in $tokenizer_repo" >&2; exit 1; }
   tokenizer_files="$(jq --arg dest "models/$tokenizer_repo/" 'map(.path = $dest + .path)' <<< "$tokenizer_files")"
 
-  jq -nc --arg id "$id" --arg name "$name" --arg repo "$MODEL_REPO" --arg commit "$model_commit" \
+  jq -nc --arg id "$id" --arg name "$name" --arg compute "$compute" --arg repo "$MODEL_REPO" --arg commit "$model_commit" \
     --arg tokenizerRepo "$tokenizer_repo" --arg tokenizerCommit "$tokenizer_commit" \
     --argjson files "$model_files" --argjson tokenizerFiles "$tokenizer_files" \
-    '{id: $id, name: $name, bytes: (([$files[].bytes] | add) + ([$tokenizerFiles[].bytes] | add)),
+    '{id: $id, name: $name, compute: $compute, bytes: (([$files[].bytes] | add) + ([$tokenizerFiles[].bytes] | add)),
       repo: $repo, commit: $commit, files: $files,
       tokenizer: {repo: $tokenizerRepo, commit: $tokenizerCommit, files: $tokenizerFiles}}' >> "$WORK/models.jsonl"
 done

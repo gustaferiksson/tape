@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreML
 import Foundation
 import os
 import WhisperKit
@@ -19,10 +20,11 @@ func timestamp(_ seconds: Float) -> String {
 setvbuf(stdout, nil, _IOLBF, 0)
 
 let arguments = Array(CommandLine.arguments.dropFirst())
-guard arguments.count == 4 else {
-    fail("usage: tape-transcriber <model-folder> <tokenizer-folder> <audio-path> <output-path>")
+guard arguments.count == 5, ["gpu", "neural-engine"].contains(arguments[4]) else {
+    fail("usage: tape-transcriber <model-folder> <tokenizer-folder> <audio-path> <output-path> gpu|neural-engine")
 }
 let (modelFolder, tokenizerFolder, audioPath, outputPath) = (arguments[0], arguments[1], arguments[2], arguments[3])
+let computeUnits: MLComputeUnits = arguments[4] == "gpu" ? .cpuAndGPU : .cpuAndNeuralEngine
 
 do {
     let audioFile = try AVAudioFile(forReading: URL(fileURLWithPath: audioPath))
@@ -31,6 +33,7 @@ do {
     let whisperKit = try await WhisperKit(WhisperKitConfig(
         modelFolder: modelFolder,
         tokenizerFolder: URL(fileURLWithPath: tokenizerFolder),
+        computeOptions: ModelComputeOptions(audioEncoderCompute: computeUnits, textDecoderCompute: computeUnits),
         verbose: false,
         load: true,
         download: false

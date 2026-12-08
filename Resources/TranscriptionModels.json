@@ -133,7 +133,8 @@
             "sha256": "844b642c73a91359722f47b35705f7174686df33d252695d8572cf9ac03a6389"
           }
         ]
-      }
+      },
+      "compute": "neural-engine"
     },
     {
       "id": "openai_whisper-large-v3",
@@ -280,7 +281,8 @@
             "sha256": "844b642c73a91359722f47b35705f7174686df33d252695d8572cf9ac03a6389"
           }
         ]
-      }
+      },
+      "compute": "gpu"
     },
     {
       "id": "openai_whisper-small",
@@ -427,7 +429,8 @@
             "sha256": "2a4c4281cf9f51ac6ccc406fdc711a087afe6530f671fa7b80953edc498275ce"
           }
         ]
-      }
+      },
+      "compute": "neural-engine"
     }
   ]
 }

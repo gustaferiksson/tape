@@ -80,6 +80,14 @@ struct GeneralSettings: View {
                             Text("\(model.name) (\(ByteCountFormatter.string(fromByteCount: model.bytes, countStyle: .file)))").tag(model.id)
                         }
                     }
+                    Picker(selection: $settings.transcriptionCompute) {
+                        Text("Automatic").tag(String?.none)
+                        Text("GPU").tag(String?.some("gpu"))
+                        Text("Neural Engine").tag(String?.some("neural-engine"))
+                    } label: {
+                        Text("Run on")
+                        Text("Automatic picks the faster one for the model.")
+                    }
                     transcriptionStatus
                 }
             } header: {
@@ -128,7 +136,7 @@ struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
-        .frame(height: 800)
+        .frame(height: 860)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             loginStatus = SMAppService.mainApp.status
         }

@@ -14,6 +14,7 @@ final class Transcriber {
     struct Model: Decodable, Identifiable, Sendable {
         let id: String
         let name: String
+        let compute: String
         let bytes: Int64
         let files: [File]
         let tokenizer: Tokenizer
@@ -188,6 +189,7 @@ final class Transcriber {
             root.appending(path: "Tokenizers").path,
             recording.path,
             output.path,
+            settings.transcriptionCompute ?? model.compute,
         ]
         helper.qualityOfService = .utility
         let stdout = Pipe()

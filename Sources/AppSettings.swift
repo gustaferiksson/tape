@@ -27,6 +27,8 @@ final class AppSettings {
 
     var transcriptionModel: String? { didSet { store.set(transcriptionModel, forKey: "transcriptionModel") } }
 
+    var transcriptionCompute: String? { didSet { store.set(transcriptionCompute, forKey: "transcriptionCompute") } }
+
     var recordShortcut: KeyCombination? { didSet { store.set(recordShortcut?.description, forKey: "recordShortcut") } }
 
     var isCapturingShortcut = false
@@ -41,6 +43,7 @@ final class AppSettings {
         reducesEcho = store.bool(forKey: "reduceEcho")
         transcribes = store.bool(forKey: "transcribe")
         transcriptionModel = store.string(forKey: "transcriptionModel")
+        transcriptionCompute = store.string(forKey: "transcriptionCompute")
         recordShortcut = store.string(forKey: "recordShortcut").flatMap(KeyCombination.init)
     }
 }
