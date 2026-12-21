@@ -115,16 +115,16 @@ Only the rows that can't be standard items are custom views: Record (badge, live
 
 | State | Row | Detail lines |
 |---|---|---|
-| Idle | Red badge with a white `circle.fill` dot, "Record Audio" | The default input's name ("MacBook Pro Microphone"), or "No microphone" when there's no input device |
+| Idle | Red badge with a white `circle.fill` dot, "Record Audio" | The default input's name ("MacBook Pro Microphone"), or "No microphone" when there's no input device. With the lid closed and the built-in mic as the input, the status line in §4 says it's off |
 | Starting (prompts, writer setup) | Same, dimmed and disabled, "Starting…" | Same as idle |
-| Recording | Red badge with `stop.fill`, "Stop Recording", live elapsed time trailing in monospaced digits | One line: the live default input, then the start time: "AirPods Pro · since 14:03", or "Microphone unavailable · since 14:03" (`· saving to Movies › Tape` appended when it fell back, §9) |
+| Recording | Red badge with `stop.fill`, "Stop Recording", live elapsed time trailing in monospaced digits | One line: the live default input, then the start time: "AirPods Pro · since 14:03", or "Microphone unavailable · since 14:03"; "AirPods Pro · silent · since 14:03" once the mic has delivered only digital zero for 5 s, until a sound arrives (`· saving to Movies › Tape` appended when it fell back, §9) |
 | Saving (finalising, usually under 1 s) | Dimmed and disabled, "Saving…", the time frozen | Same lines as recording |
 
 - Record and Stop are the same row, so it never moves, and it's the first item, where the down arrow lands first. Record Screen… (§6, not built yet) will be a second row under it.
 - The red badge is Tape's record colour inside its own menu, next to the words Record and Stop. It doesn't imitate the system privacy indicators (§10), which live in the menu bar.
 - **Record and Stop close the menu**, like any menu item. The label is the confirmation: it gains the time when recording starts and drops it when it stops. Reopen the menu to see the mic line or the new file at the top of Recent.
 - The first Record shows the macOS microphone prompt (§5).
-- The idle line reads only Core Audio metadata (`kAudioHardwarePropertyDefaultInputDevice`, then the device's `kAudioObjectPropertyName`). It never opens the device or starts IO, so it needs no microphone permission and never prompts; nothing touches capture before Record. It's the system default input, which is the device a recording uses, with or without Reduce Echo.
+- The idle line reads only Core Audio metadata (`kAudioHardwarePropertyDefaultInputDevice`, then the device's `kAudioObjectPropertyName` and `kAudioDevicePropertyTransportType`) and the lid state (IOPMrootDomain's `AppleClamshellState`). It never opens the device or starts IO, so it needs no microphone permission and never prompts; nothing touches capture before Record. It's the system default input, which is the device a recording uses, with or without Reduce Echo.
 
 ### Recent rows
 
@@ -132,16 +132,18 @@ While a Recent recording is being transcribed, its subtitle reads "24:11 · Tran
 
 ### Status line
 
-At most one, directly under the Record row: a custom row (it wraps, which a standard item title can't) with a leading SF Symbol, `exclamationmark.triangle` for problems, `info.circle` for information, all in secondary text. It isn't selectable. When the fix is in System Settings, a standard "Open Privacy Settings…" item follows it. Each persists until the next recording starts or its cause is fixed. None of them ever repeats as a prompt. Highest priority first:
+At most one, directly under the Record row: a custom row (it wraps, which a standard item title can't) with a leading SF Symbol, `exclamationmark.triangle` for problems, `info.circle` for information, all in secondary text. It isn't selectable. When the fix is in System Settings, a standard "Open Privacy Settings…" item follows it. Each persists until the next recording starts or its cause is fixed. None of them ever repeats as a prompt. Each is one line where it can be. Highest priority first:
 
 | Condition | Line | Action |
 |---|---|---|
+| Idle, lid closed, built-in mic is the default input (Apple silicon hardware-disconnects it, so it records zeros) | Microphone is off: the lid is closed. | (Live from each menu open, not kept; shown instead of the others) |
 | Microphone denied | Microphone access is off. | Open Privacy Settings… |
 | System audio denied | System audio access is off. | Open Privacy Settings… |
 | Last recording was recovered after a crash | Recovered "Tape 2026-10-26 at 14.03.05". | (It's the first Recent row) |
-| Last recording stopped unexpectedly | Recording stopped: *reason* (§7) | (It's the first Recent row) |
+| Last recording stopped unexpectedly | Stopped: *reason* (§7) | (It's the first Recent row) |
 | Last recording fell back to the default folder | Saved to Movies › Tape. "*Folder*" wasn't available. | (It's the first Recent row, see below) |
-| Last recording had no system audio | The last recording has no system audio. | Open Privacy Settings… (§5) |
+| Last recording's microphone was silent at the end, or never heard (5 s or longer) | Your microphone was silent. | |
+| Last recording had no system audio, and none has ever been heard | No system audio was recorded. | Open Privacy Settings… (§5) |
 | Not enough disk space to start | Not enough space on "*Volume*" to record. | |
 
 ### Reduce Echo
@@ -219,9 +221,10 @@ Tape asks for nothing at launch (HIG: request only when the feature is used). No
 | System audio denied | The same pattern, opening `Privacy_ScreenCapture` (the pane holds the "System Audio Recording Only" list; verify the anchor) |
 | Both permissions required? | **Yes.** A call recording without the other side, or without you, is the wrong file. There's no mic-only or system-only mode in v1 |
 | Revoked while recording | If macOS terminates Tape, crash recovery applies (§8). If the mic simply goes silent, keep recording, and the Record row's detail line reads "Microphone unavailable · since …" |
+| Microphone delivers only zeros (lid closed on Apple silicon, a dead input) | Keep recording. After 5 s the Record row reads "· silent ·" (§3), and the stop notice says "Your microphone was silent." A recording that heard neither the mic nor system audio is kept but not transcribed |
 | Granted later in System Settings | Picked up on `didBecomeActive` and the next menu open. The status line disappears |
-| System audio silent although "allowed" | After a stop, if the system track of a recording over 60 s was all digital zero, show "The last recording has no system audio." once. This catches a revoked permission that the API missed. A tap also delivers digital zero when nothing is playing, so a recording with no call audio at all triggers it falsely; acceptable, since Tape is for calls |
-| No audio at all | If nothing has reached the file 5 s after Record (the capture device started but never delivered a buffer), stop with "Recording stopped: the audio device stopped working." Any recording that ends with no audio (under 4 KB) is deleted rather than listed under Recent |
+| System audio silent although "allowed" | After a stop, if the system track of a recording over 60 s was all digital zero, show "No system audio was recorded." once, and only until a recording has heard system audio (after that the probe covers a later denial). This catches a revoked permission that the API missed. A tap also delivers digital zero when nothing is playing, so a recording with no call audio at all triggers it falsely; acceptable, since Tape is for calls |
+| No audio at all | If nothing has reached the file 5 s after Record (the capture device started but never delivered a buffer), stop with "Stopped: the audio device failed." Any recording that ends with no audio (under 4 KB) is deleted rather than listed under Recent |
 
 Settings › General shows both rows using tinecast's `PermissionRow` pattern: label, reason, then a status ("Allowed" with a green checkmark, or "Not Allowed") and an "Open System Settings…" button when not allowed. "Allow…" only appears for the mic while it's still undetermined.
 
@@ -249,10 +252,10 @@ Rule: **never stop because of a device change. Stop only when there's nothing le
 | The default input changes or is unplugged | Switch to the new default, insert silence for the gap so audio stays in sync. The aggregate is rebuilt (0.5 s apart, up to 4 tries, the last without the mic); if it stays down the recording stops. With Reduce Echo on, the canceller re-adapts to the new mic, and starts over if the rate changed | Mic line shows the new device, or "Microphone unavailable" |
 | Output device changes | The tap is global, so capture continues. With Reduce Echo on, the canceller re-adapts to the new echo path, which takes several seconds of far-end speech | None |
 | Idle sleep | Prevented while recording (`ProcessInfo.beginActivity` with `.idleSystemSleepDisabled`). The display may still sleep | n/a |
-| Forced sleep (lid closed without an external display, Apple menu › Sleep) | Finalise on `willSleep`. No auto-resume on wake | "Recording stopped when your Mac went to sleep." |
+| Forced sleep (lid closed without an external display, Apple menu › Sleep) | Finalise on `willSleep`. No auto-resume on wake | "Stopped: your Mac went to sleep." |
 | Screen locked | Keep recording. Calls continue while locked | n/a |
-| Disk nearly full (checked every 30 s, below 200 MB) or writer error | Finalise what exists | "Recording stopped: "*Volume*" is full." / "...couldn't write to the file." |
-| Save folder's volume ejected mid-recording | The writer errors, Tape keeps whatever fragments were written | "Recording stopped: "*Volume*" was disconnected." |
+| Disk nearly full (checked every 30 s, below 200 MB) or writer error | Finalise what exists | "Stopped: "*Volume*" is full." / "...couldn't write the file." |
+| Save folder's volume ejected mid-recording | The writer errors, Tape keeps whatever fragments were written | "Stopped: "*Volume*" was disconnected." |
 
 The idle menu shows these unexpected stops passively. The label going back to idle is the live signal. No notification (decided, §16).
 

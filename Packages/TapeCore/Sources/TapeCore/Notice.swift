@@ -23,6 +23,8 @@ public enum Notice: Sendable, Equatable {
     case recovered(name: String)
     case stopped(StopReason)
     case fellBack(folder: String)
+    case microphoneSilent
+    case lidClosed
     case noSystemAudio
     case notEnoughSpace(volume: String)
 
@@ -31,13 +33,15 @@ public enum Notice: Sendable, Equatable {
         case .microphoneDenied: "Microphone access is off."
         case .systemAudioDenied: "System audio access is off."
         case .recovered(let name): "Recovered “\(name)”."
-        case .stopped(.sleep): "Recording stopped when your Mac went to sleep."
-        case .stopped(.diskFull(let volume)): "Recording stopped: “\(volume)” is full."
-        case .stopped(.volumeDisconnected(let volume)): "Recording stopped: “\(volume)” was disconnected."
-        case .stopped(.writeFailed): "Recording stopped: couldn’t write to the file."
-        case .stopped(.audioFailed): "Recording stopped: the audio device stopped working."
+        case .stopped(.sleep): "Stopped: your Mac went to sleep."
+        case .stopped(.diskFull(let volume)): "Stopped: “\(volume)” is full."
+        case .stopped(.volumeDisconnected(let volume)): "Stopped: “\(volume)” was disconnected."
+        case .stopped(.writeFailed): "Stopped: couldn’t write the file."
+        case .stopped(.audioFailed): "Stopped: the audio device failed."
         case .fellBack(let folder): "Saved to Movies › Tape. “\(folder)” wasn’t available."
-        case .noSystemAudio: "The last recording has no system audio."
+        case .microphoneSilent: "Your microphone was silent."
+        case .lidClosed: "Microphone is off: the lid is closed."
+        case .noSystemAudio: "No system audio was recorded."
         case .notEnoughSpace(let volume): "Not enough space on “\(volume)” to record."
         }
     }

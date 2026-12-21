@@ -6,6 +6,7 @@ import TapeCore
 
 enum CaptureEvent: Sendable, Equatable {
     case microphone(String?)
+    case microphoneSilent(Bool)
     case systemAudioDenied
     case deviceFailed
     case writeFailed
@@ -24,6 +25,7 @@ final class CaptureSession: @unchecked Sendable {
     private static let outputRate = 48000.0
     private static let rebuildAttemptsWithMicrophone = 3
     private static let firstAudioTimeout = 5.0
+    private static let microphoneSilenceSeconds = 5.0
 
     private let controlQueue = DispatchQueue(label: "dev.gustaf.tape.control")
     private let processingQueue = DispatchQueue(label: "dev.gustaf.tape.processing", qos: .userInitiated)
@@ -55,6 +57,9 @@ final class CaptureSession: @unchecked Sendable {
     private var drainTimer: DispatchSourceTimer?
     private let silence = [Float](repeating: 0, count: 4096)
     private var speakerLevels = SpeakerLevels()
+    private var silentMicrophoneFrames = 0
+    private var isMicrophoneSilent = false
+    private var heardMicrophone = false
     private let levelsFile: FileHandle?
 
     init(url: URL, levelsURL: URL?, probesTap: Bool, makeEchoCanceller: (@Sendable (Double) -> EchoCanceller)?, onEvent: @escaping @Sendable (CaptureEvent) -> Void) throws {
@@ -107,7 +112,7 @@ final class CaptureSession: @unchecked Sendable {
         }
     }
 
-    func finish() async -> Bool {
+    func finish() async -> (systemAudio: Bool, microphone: Bool) {
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
             controlQueue.async { [self] in
                 isStopping = true
@@ -136,7 +141,7 @@ final class CaptureSession: @unchecked Sendable {
             }
         }
         if writer.status == .writing { await writer.finishWriting() }
-        return heardSystemAudio.load(ordering: .relaxed)
+        return (heardSystemAudio.load(ordering: .relaxed), processingQueue.sync { heardMicrophone })
     }
 
     // MARK: Devices (controlQueue)
@@ -318,6 +323,20 @@ final class CaptureSession: @unchecked Sendable {
     }
 
     private func mix<Plane: AccelerateBuffer & Sequence<Float>>(system: Plane, microphone: Plane, rate: Double) {
+        if vDSP.maximumMagnitude(microphone) > 0 {
+            heardMicrophone = true
+            silentMicrophoneFrames = 0
+            if isMicrophoneSilent {
+                isMicrophoneSilent = false
+                onEvent(.microphoneSilent(false))
+            }
+        } else {
+            silentMicrophoneFrames += microphone.count
+            if !isMicrophoneSilent, Double(silentMicrophoneFrames) >= Self.microphoneSilenceSeconds * rate {
+                isMicrophoneSilent = true
+                onEvent(.microphoneSilent(true))
+            }
+        }
         if let levelsFile {
             let levels = speakerLevels.add(microphone: microphone, system: system, sampleRate: rate)
             if !levels.isEmpty { try? levelsFile.write(contentsOf: SpeakerLevels.encode(levels)) }

@@ -15,11 +15,13 @@ final class Recorder {
     private static let minimumFreeBytesToStart: Int64 = 500_000_000
     private static let minimumFreeBytesWhileRecording: Int64 = 200_000_000
     private static let minimumAudioFileBytes = 4096
+    private static let minimumSecondsForMicrophoneNotice = 5
 
     private(set) var phase = Phase.idle
     private(set) var elapsed = 0
     private(set) var notice: Notice?
     private(set) var microphoneName: String?
+    private(set) var isMicrophoneSilent = false
     private(set) var isSavingToFallback = false
     private(set) var recordingURL: URL?
     private(set) var lastRecording: URL? {
@@ -102,6 +104,7 @@ final class Recorder {
         recordingURL = url
         recordingVolume = space.volume
         notice = nil
+        isMicrophoneSilent = false
         elapsed = 0
         let since = Date.now
         phase = .recording(since: since)
@@ -127,18 +130,24 @@ final class Recorder {
         guard case .recording(let since) = phase, let session, let url = recordingURL else { return }
         phase = .stopping(since: since)
         timer?.invalidate()
-        let hadSystemAudio = await session.finish()
-        if hadSystemAudio { settings.store.set(true, forKey: "systemAudioConfirmed") }
+        let heard = await session.finish()
+        let systemAudioWasConfirmed = settings.store.bool(forKey: "systemAudioConfirmed")
+        if heard.systemAudio { settings.store.set(true, forKey: "systemAudioConfirmed") }
         if ((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) < Self.minimumAudioFileBytes {
             try? FileManager.default.removeItem(at: url)
             if let levels = levelsFile(url) { try? FileManager.default.removeItem(at: levels) }
         } else {
             lastRecording = url
-            onSave(url)
+            if heard.systemAudio || heard.microphone {
+                onSave(url)
+            } else if let levels = levelsFile(url) {
+                try? FileManager.default.removeItem(at: levels)
+            }
         }
         notice = reason.map(Notice.stopped)
             ?? fallbackFrom.map { Notice.fellBack(folder: $0) }
-            ?? (!hadSystemAudio && elapsed >= 60 ? .noSystemAudio : nil)
+            ?? ((isMicrophoneSilent || !heard.microphone) && elapsed >= Self.minimumSecondsForMicrophoneNotice ? .microphoneSilent : nil)
+            ?? (!heard.systemAudio && !systemAudioWasConfirmed && elapsed >= 60 ? .noSystemAudio : nil)
         finishCleanup()
         AccessibilityNotification.Announcement(reason.map { Notice.stopped($0).text } ?? "Recording saved").post()
     }
@@ -171,11 +180,12 @@ final class Recorder {
     }
 
     #if DEBUG
-    func simulate(since: Date?, microphone: String?, notice: Notice?, recording: URL? = nil) {
+    func simulate(since: Date?, microphone: String?, notice: Notice?, recording: URL? = nil, microphoneSilent: Bool = false) {
         phase = since.map { .recording(since: $0) } ?? .idle
         recordingURL = recording
         elapsed = since.map { Int(Date.now.timeIntervalSince($0)) } ?? 0
         microphoneName = microphone
+        isMicrophoneSilent = microphoneSilent
         self.notice = notice
     }
     #endif
@@ -184,6 +194,10 @@ final class Recorder {
         guard id == sessionID else { return }
         if case .microphone(let name) = event {
             microphoneName = name
+            return
+        }
+        if case .microphoneSilent(let silent) = event {
+            isMicrophoneSilent = silent
             return
         }
         if event == .systemAudioDenied {
@@ -210,6 +224,7 @@ final class Recorder {
         fallbackFrom = nil
         isSavingToFallback = false
         microphoneName = nil
+        isMicrophoneSilent = false
         phase = .idle
     }
 
