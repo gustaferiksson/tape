@@ -79,7 +79,8 @@ struct NoticeRow: View {
                     .frame(width: StatusMenu.badgeSize)
                     .accessibilityHidden(true)
                 Text(notice.text)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
             .foregroundStyle(.secondary)
         }

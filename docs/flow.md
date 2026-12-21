@@ -98,7 +98,7 @@ Quit Tape                           ⌘Q
 
 Why a menu instead of the earlier panel: it's what a menu bar extra is (HIG: "display a menu, not a popover"), and it now behaves like the system's own: hover and arrow-key selection, type-select, ⌘, and ⌘Q, closing on click. What the panel added over the old plain menu (a live timer, the toggle, recent recordings with their durations) survives as custom rows and standard items with subtitles.
 
-Only the rows that can't be standard items are custom views: Record (badge, live elapsed time, detail lines), Reduce Echo (inline switch) and the status line (wraps to a second line). Everything else is a standard `NSMenuItem`, so it gets the system highlight, keyboard and VoiceOver behaviour for free. macOS assigns its own symbols to Settings… and Quit (and macOS 27 shows only some of them), so the action items hide their images (`preferredImageVisibility = .hidden` on 27) and the menu has no symbols outside its badges, like Wi-Fi's. The Recent badges ask for `.visible`.
+Only the rows that can't be standard items are custom views: Record (badge, live elapsed time, detail lines), Reduce Echo (inline switch) and the status line (a leading symbol). Everything else is a standard `NSMenuItem`, so it gets the system highlight, keyboard and VoiceOver behaviour for free. macOS assigns its own symbols to Settings… and Quit (and macOS 27 shows only some of them), so the action items hide their images (`preferredImageVisibility = .hidden` on 27) and the menu has no symbols outside its badges, like Wi-Fi's. The Recent badges ask for `.visible`.
 
 ### Custom rows
 
@@ -132,19 +132,19 @@ While a Recent recording is being transcribed, its subtitle reads "24:11 · Tran
 
 ### Status line
 
-At most one, directly under the Record row: a custom row (it wraps, which a standard item title can't) with a leading SF Symbol, `exclamationmark.triangle` for problems, `info.circle` for information, all in secondary text. It isn't selectable. When the fix is in System Settings, a standard "Open Privacy Settings…" item follows it. Each persists until the next recording starts or its cause is fixed. None of them ever repeats as a prompt. Each is one line where it can be. Highest priority first:
+At most one, directly under the Record row: a custom row with a leading SF Symbol, `exclamationmark.triangle` for problems, `info.circle` for information, all in secondary text. It isn't selectable. When the fix is in System Settings, a standard "Open Privacy Settings…" item follows it. Each persists until the next recording starts or its cause is fixed. None of them ever repeats as a prompt. Each is always one line: the texts are kept short and a long volume or folder name is truncated in the middle. Highest priority first:
 
 | Condition | Line | Action |
 |---|---|---|
 | Idle, lid closed, built-in mic is the default input (Apple silicon hardware-disconnects it, so it records zeros) | Microphone is off: the lid is closed. | (Live from each menu open, not kept; shown instead of the others) |
 | Microphone denied | Microphone access is off. | Open Privacy Settings… |
 | System audio denied | System audio access is off. | Open Privacy Settings… |
-| Last recording was recovered after a crash | Recovered "Tape 2026-10-26 at 14.03.05". | (It's the first Recent row) |
+| Last recording was recovered after a crash | Recovered the last recording. | (It's the first Recent row) |
 | Last recording stopped unexpectedly | Stopped: *reason* (§7) | (It's the first Recent row) |
-| Last recording fell back to the default folder | Saved to Movies › Tape. "*Folder*" wasn't available. | (It's the first Recent row, see below) |
+| Last recording fell back to the default folder | Saved to Movies › Tape: folder missing. | (It's the first Recent row, see below) |
 | Last recording's microphone was silent at the end, or never heard (5 s or longer) | Your microphone was silent. | |
 | Last recording had no system audio, and none has ever been heard | No system audio was recorded. | Open Privacy Settings… (§5) |
-| Not enough disk space to start | Not enough space on "*Volume*" to record. | |
+| Not enough disk space to start | Not enough space on "*Volume*". | |
 
 ### Reduce Echo
 
@@ -255,7 +255,7 @@ Rule: **never stop because of a device change. Stop only when there's nothing le
 | Forced sleep (lid closed without an external display, Apple menu › Sleep) | Finalise on `willSleep`. No auto-resume on wake | "Stopped: your Mac went to sleep." |
 | Screen locked | Keep recording. Calls continue while locked | n/a |
 | Disk nearly full (checked every 30 s, below 200 MB) or writer error | Finalise what exists | "Stopped: "*Volume*" is full." / "...couldn't write the file." |
-| Save folder's volume ejected mid-recording | The writer errors, Tape keeps whatever fragments were written | "Stopped: "*Volume*" was disconnected." |
+| Save folder's volume ejected mid-recording | The writer errors, Tape keeps whatever fragments were written | "Stopped: "*Volume*" disconnected." |
 
 The idle menu shows these unexpected stops passively. The label going back to idle is the live signal. No notification (decided, §16).
 
@@ -268,7 +268,7 @@ The idle menu shows these unexpected stops passively. The label going back to id
 | Crash, force quit, power loss | Before the writer starts, store the in-progress file path in `UserDefaults`, and clear it on finalise. On next launch, if it's set and the file exists, keep the file (fragments make it playable), clear the marker, and make it the last recording |
 | Recovered file shorter than 1 s or unreadable | Delete it silently. Nothing worth keeping |
 
-The recovered file keeps its original name. The status line reads: Recovered "Tape 2026-10-26 at 14.03.05".
+The recovered file keeps its original name. The status line reads: Recovered the last recording.
 
 ## 9. After stop: where the file goes
 

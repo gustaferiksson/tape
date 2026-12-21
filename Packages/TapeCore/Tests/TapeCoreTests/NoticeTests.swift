@@ -13,7 +13,7 @@ struct NoticeTests {
 
     @Test func stopReasonsNameTheVolume() {
         #expect(Notice.stopped(.diskFull(volume: "Macintosh HD")).text == "Stopped: “Macintosh HD” is full.")
-        #expect(Notice.recovered(name: "Tape 2026-10-26 at 14.03.05").text == "Recovered “Tape 2026-10-26 at 14.03.05”.")
+        #expect(Notice.recovered(name: "Tape 2026-10-26 at 14.03.05").text == "Recovered the last recording.")
     }
 
     @Test func privacyPaneURLs() {

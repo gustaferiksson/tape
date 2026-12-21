@@ -32,17 +32,17 @@ public enum Notice: Sendable, Equatable {
         switch self {
         case .microphoneDenied: "Microphone access is off."
         case .systemAudioDenied: "System audio access is off."
-        case .recovered(let name): "Recovered “\(name)”."
+        case .recovered: "Recovered the last recording."
         case .stopped(.sleep): "Stopped: your Mac went to sleep."
         case .stopped(.diskFull(let volume)): "Stopped: “\(volume)” is full."
-        case .stopped(.volumeDisconnected(let volume)): "Stopped: “\(volume)” was disconnected."
+        case .stopped(.volumeDisconnected(let volume)): "Stopped: “\(volume)” disconnected."
         case .stopped(.writeFailed): "Stopped: couldn’t write the file."
         case .stopped(.audioFailed): "Stopped: the audio device failed."
-        case .fellBack(let folder): "Saved to Movies › Tape. “\(folder)” wasn’t available."
+        case .fellBack: "Saved to Movies › Tape: folder missing."
         case .microphoneSilent: "Your microphone was silent."
         case .lidClosed: "Microphone is off: the lid is closed."
         case .noSystemAudio: "No system audio was recorded."
-        case .notEnoughSpace(let volume): "Not enough space on “\(volume)” to record."
+        case .notEnoughSpace(let volume): "Not enough space on “\(volume)”."
         }
     }
 
