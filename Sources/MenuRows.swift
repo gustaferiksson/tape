@@ -21,7 +21,7 @@ struct RecordRow: View {
                         }
                     }
                     if let since = recorder.startedAt {
-                        Text("\(recorder.microphoneName ?? "Microphone unavailable") · since \(since.formatted(date: .omitted, time: .shortened))\(recorder.isSavingToFallback ? " · saving to Movies › Tape" : "")")
+                        Text("\(recorder.microphoneName ?? "Microphone unavailable")\(recorder.isMicrophoneSilent ? " · silent" : "") · since \(since.formatted(date: .omitted, time: .shortened))\(recorder.isSavingToFallback ? " · saving to Movies › Tape" : "")")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     } else {
@@ -74,12 +74,13 @@ struct NoticeRow: View {
 
     var body: some View {
         MenuRow(isHighlighted: false) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(spacing: 8) {
                 Image(systemName: symbol)
                     .frame(width: StatusMenu.badgeSize)
                     .accessibilityHidden(true)
                 Text(notice.text)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
             .foregroundStyle(.secondary)
         }

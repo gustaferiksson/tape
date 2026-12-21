@@ -7,11 +7,13 @@ struct NoticeTests {
         #expect(Notice.systemAudioDenied.privacyPane == .systemAudio)
         #expect(Notice.noSystemAudio.privacyPane == .systemAudio)
         #expect(Notice.stopped(.sleep).privacyPane == nil)
+        #expect(Notice.microphoneSilent.privacyPane == nil)
+        #expect(Notice.lidClosed.privacyPane == nil)
     }
 
     @Test func stopReasonsNameTheVolume() {
-        #expect(Notice.stopped(.diskFull(volume: "Macintosh HD")).text == "Recording stopped: “Macintosh HD” is full.")
-        #expect(Notice.recovered(name: "Tape 2026-10-26 at 14.03.05").text == "Recovered “Tape 2026-10-26 at 14.03.05”.")
+        #expect(Notice.stopped(.diskFull(volume: "Macintosh HD")).text == "Stopped: “Macintosh HD” is full.")
+        #expect(Notice.recovered(name: "Tape 2026-10-26 at 14.03.05").text == "Recovered the last recording.")
     }
 
     @Test func privacyPaneURLs() {

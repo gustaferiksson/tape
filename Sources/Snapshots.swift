@@ -155,15 +155,20 @@ enum MenuSnapshot {
             ("transcription", nil, nil, nil, recordings, nil, false, "MacBook Pro Microphone"),
             ("empty", nil, nil, nil, [], nil, false, "MacBook Pro Microphone"),
             ("no-microphone", nil, nil, nil, recordings, nil, false, nil),
+            ("lid-closed", nil, nil, nil, recordings, nil, false, "MacBook Pro Microphone"),
+            ("notice-silent", nil, .microphoneSilent, nil, recordings, nil, false, "MacBook Pro Microphone"),
+            ("notice-no-system-audio", nil, .noSystemAudio, nil, recordings, nil, false, "MacBook Pro Microphone"),
+            ("notice-stopped", nil, .stopped(.audioFailed), nil, recordings, nil, false, "MacBook Pro Microphone"),
+            ("recording-silent", started, nil, nil, recordings, nil, false, "MacBook Pro Microphone"),
         ]
         for scenario in scenarios {
-            recorder.simulate(since: scenario.since, microphone: scenario.since == nil ? nil : "AirPods Pro", notice: scenario.notice)
+            recorder.simulate(since: scenario.since, microphone: scenario.since == nil ? nil : "AirPods Pro", notice: scenario.notice, microphoneSilent: scenario.name == "recording-silent")
             updater.simulateStaged(scenario.staged)
             recent.simulate(scenario.items)
             let isTranscription = scenario.name == "transcription"
             transcriber.simulate(install: .ready, transcribing: isTranscription ? recordings[0].url : nil, fraction: 0.4, failed: isTranscription ? [recordings[1].url] : [])
             AppSettings.shared.reducesEcho = scenario.reducesEcho
-            statusMenu.microphone.simulate(scenario.microphone)
+            statusMenu.microphone.simulate(scenario.microphone, lidClosed: scenario.name == "lid-closed")
             statusMenu.rebuild()
             statusMenu.highlight.item = scenario.highlighted
             print("menu-\(scenario.name):")

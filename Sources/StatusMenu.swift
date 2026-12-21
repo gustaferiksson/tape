@@ -94,7 +94,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     func rebuild() {
         let isActive = recorder.isActive
         var items = [recordItem()]
-        if let notice = recorder.notice {
+        if let notice = microphone.isOffByLid && !isActive ? Notice.lidClosed : recorder.notice {
             let item = viewItem(NSHostingView(rootView: NoticeRow(notice: notice)))
             items.append(item)
             if let pane = notice.privacyPane {
