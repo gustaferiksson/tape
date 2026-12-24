@@ -59,9 +59,9 @@ There is no onboarding window, no notification, and no post-recording window. Re
 - The accessibility description updates once a minute, not every second, so VoiceOver isn't flooded.
 - The same glyph is used for audio and screen. The menu says which mode is running, and macOS's own indicator already signals screen capture.
 
-**Push back: no in-app "Show menu bar icon" setting.** The menu is Tape's main way to start or stop a recording, so offering to hide it invites an unusable app mid-call.
+**Settings › General › Show menu bar icon** hides the item, on by default. The Control Center control (§11) and the global shortcut still start and stop recordings.
 
-**But the icon can still disappear.** macOS 26 lets people turn any item off in System Settings › Menu Bar, and macOS hides extras that don't fit (the label widens when the time appears, which on a notched MacBook can push it out of view mid-call). HIG: don't rely on extras being visible, and provide alternate access. Tape's fallback is reopen:
+**The icon can also disappear on its own.** macOS 26 lets people turn any item off in System Settings › Menu Bar, and macOS hides extras that don't fit (the label widens when the time appears, which on a notched MacBook can push it out of view mid-call). HIG: don't rely on extras being visible, and provide alternate access. Tape's fallback is reopen:
 
 | Reopen (Finder, Spotlight, Dock) while | Opens |
 |---|---|
@@ -293,7 +293,7 @@ The recovered file keeps its original name. The status line reads: Recovered the
 
 - **Global shortcut, off by default.** Settings › General › Keyboard Shortcut records one combination that starts a recording when idle and stops it while recording, from any app, the same as clicking the Record row. It's registered with Carbon's `RegisterEventHotKey`, which needs no Accessibility permission, so it adds no prompt. A combination needs at least one of ⌃⌥⇧⌘ plus a letter, digit, Space, Return, Tab or F1–F12; ⌫ clears it and Esc cancels. The shortcut is unregistered while the field is capturing, so pressing the current one re-records it instead of starting a recording. If registering it fails (another app holds it), Settings says so under the field. Presses while starting or saving are ignored.
 - The menu's own keys apply only while it's open: arrows, Return, ⌘, ⌘Q and Esc (§4).
-- **v1.x:** App Intents "Record Audio" and "Stop Recording", for Shortcuts and Spotlight. Tape would be the right app for a Control Center control next (rinse already has the pattern).
+- **Control Center:** a Record Audio toggle (`TapeControl`) starts and stops a recording. The app mirrors its recording state to the App Group, where the control reads it.
 
 ## 12. Settings
 
@@ -307,6 +307,8 @@ Three tabs, grouped `Form`s, rinse's layout.
 | Keyboard Shortcut | Record and Stop: a shortcut field, "None" by default (§11) | Applies immediately |
 | Microphone | Toggle: Reduce Echo, **off by default** until spike 3 passes in a real call. Description: "Removes other people's voices from your microphone when you're on speakers. Experimental." Footer: "Applies from the next recording." | See §14 |
 | Permissions | Microphone row, System Audio row (§5) | tinecast `PermissionRow` style |
+| Menu Bar | Toggle: Show menu bar icon, **on by default** | See §3 |
+| Control Center | How to add the Record Audio control | |
 | (none) | Launch at login | rinse's `SMAppService` block, including the "Approval needed" state |
 | Updates | rinse's Updates section unchanged | |
 
@@ -319,7 +321,7 @@ Three tabs, grouped `Form`s, rinse's layout.
 
 **About:** rinse's `AboutSettings`, with the tagline "Records your calls and screen, on this Mac only."
 
-Removed or never added: Show menu bar icon (§3), audio format and quality, file naming, countdown, and the notification toggle. Nothing in Settings changes a recording in progress.
+Removed or never added: audio format and quality, file naming, countdown, and the notification toggle. Nothing in Settings changes a recording in progress.
 
 ## 13. Accessibility
 

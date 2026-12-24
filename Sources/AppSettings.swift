@@ -21,6 +21,8 @@ final class AppSettings {
 
     var customFolder: URL? { didSet { store.set(customFolder?.path, forKey: "saveFolder") } }
 
+    var showMenuBarIcon: Bool { didSet { store.set(showMenuBarIcon, forKey: "showMenuBarIcon") } }
+
     var reducesEcho: Bool { didSet { store.set(reducesEcho, forKey: "reduceEcho") } }
 
     var transcribes: Bool { didSet { store.set(transcribes, forKey: "transcribe") } }
@@ -40,7 +42,9 @@ final class AppSettings {
     var saveFolder: URL { customFolder ?? Self.defaultFolder }
 
     init(store: UserDefaults) {
+        store.register(defaults: ["showMenuBarIcon": true])
         self.store = store
+        showMenuBarIcon = store.bool(forKey: "showMenuBarIcon")
         customFolder = store.string(forKey: "saveFolder").map { URL(filePath: $0, directoryHint: .isDirectory) }
         reducesEcho = store.bool(forKey: "reduceEcho")
         transcribes = store.bool(forKey: "transcribe")

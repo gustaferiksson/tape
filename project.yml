@@ -25,15 +25,21 @@ targets:
     platform: macOS
     sources:
       - path: Sources
+      - path: Shared
+      - path: TapeControl/SetRecordingIntent.swift
       # XcodeGen has no `resources` key; the asset catalog must be listed as a source.
       - path: Resources/Assets.xcassets
       - path: Resources/TranscriptionModels.json
     dependencies:
       - package: TapeCore
+      - target: TapeControl
+        embed: true
     entitlements:
       path: Resources/Tape.entitlements
       properties:
         com.apple.security.device.audio-input: true
+        com.apple.security.application-groups:
+          - 82K3YC8HVF.dev.gustaf.tape
     settings:
       base:
         PRODUCT_NAME: Tape
@@ -54,3 +60,31 @@ targets:
         NSMicrophoneUsageDescription: "Tape records your voice alongside the call."
         NSAudioCaptureUsageDescription: "Tape records what other people say in your calls."
     scheme: {}
+
+  TapeControl:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: TapeControl
+      - path: Shared
+    entitlements:
+      path: TapeControl/TapeControl.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups:
+          - 82K3YC8HVF.dev.gustaf.tape
+    settings:
+      base:
+        PRODUCT_NAME: TapeControl
+        PRODUCT_BUNDLE_IDENTIFIER: dev.gustaf.tape.TapeControl
+        ENABLE_HARDENED_RUNTIME: YES
+        SKIP_INSTALL: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) TAPE_CONTROL_EXTENSION"
+    info:
+      path: TapeControl/Info.plist
+      properties:
+        CFBundleDisplayName: Tape
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

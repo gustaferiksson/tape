@@ -4,7 +4,7 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let updater = AppUpdater()
-    let recorder = Recorder(settings: .shared)
+    let recorder = Recorder.shared
     private(set) lazy var recent = RecentRecordings(settings: .shared, recorder: recorder)
     private(set) lazy var transcriber = Transcriber(settings: .shared, recorder: recorder)
     private lazy var statusMenu = StatusMenu(recorder: recorder, settings: .shared, updater: updater, recent: recent, transcriber: transcriber)
@@ -57,6 +57,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 settings.isShortcutTaken = recordHotKey == nil
             }
         }
+        Task { [recorder] in
+            for await _ in Observations({ recorder.isRecording }) {
+                recorder.updateControl()
+            }
+        }
         updater.isInstallBlocked = { [recorder] in recorder.isActive }
         updater.start()
         Task { await recorder.recoverInterruptedRecording() }
@@ -92,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        recorder.updateControl()
         transcriber.terminate()
         updater.installOnQuit()
     }
