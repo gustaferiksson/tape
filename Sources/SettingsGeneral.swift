@@ -93,7 +93,7 @@ struct GeneralSettings: View {
             } header: {
                 Text("Menu Bar")
             } footer: {
-                Text("When hidden, open Tape again to show Settings, or a Stop button while recording.")
+                Text("When off, the icon appears only while recording, with the elapsed time and a menu to stop. Open Tape again to show Settings.")
             }
 
             Section {
