@@ -64,6 +64,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                 item.button?.image = menuBarImage(phase: phase, elapsed: elapsed)
             }
         }
+        Task { [settings] in
+            for await showsIcon in Observations({ settings.showMenuBarIcon }) {
+                item.isVisible = showsIcon
+            }
+        }
         Task { [recorder, recent] in
             for await _ in Observations({ recorder.isActive }) {
                 recent.refresh()

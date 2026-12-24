@@ -88,6 +88,27 @@ struct GeneralSettings: View {
                 }
             }
 
+            Section {
+                Toggle("Show menu bar icon", isOn: $settings.showMenuBarIcon)
+            } header: {
+                Text("Menu Bar")
+            } footer: {
+                Text("When hidden, open Tape again to show Settings, or a Stop button while recording.")
+            }
+
+            Section {
+                LabeledContent {
+                    Image(systemName: "switch.2")
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                } label: {
+                    Text("Add a Record Audio control")
+                    Text("Open Control Center, choose Edit Controls, then add Record Audio to start and stop recordings from Control Center or the menu bar.")
+                }
+            } header: {
+                Text("Control Center")
+            }
+
             Section("Updates") {
                 LabeledContent("Version", value: AppUpdater.currentVersion)
                 HStack(spacing: 8) {

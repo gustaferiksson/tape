@@ -2,9 +2,12 @@ import AVFoundation
 import AppKit
 import SwiftUI
 import TapeCore
+import WidgetKit
 
 @MainActor @Observable
 final class Recorder {
+    static let shared = Recorder(settings: .shared)
+
     enum Phase: Equatable {
         case idle
         case starting
@@ -126,6 +129,11 @@ final class Recorder {
         }
     }
 
+    func updateControl() {
+        UserDefaults(suiteName: TapeDefaults.suiteName)?.set(isRecording, forKey: TapeDefaults.isRecordingKey)
+        ControlCenter.shared.reloadControls(ofKind: TapeDefaults.controlKind)
+    }
+
     func stop(reason: StopReason? = nil) async {
         guard case .recording(let since) = phase, let session, let url = recordingURL else { return }
         phase = .stopping(since: since)
@@ -153,7 +161,7 @@ final class Recorder {
     }
 
     func recoverInterruptedRecording() async {
-        guard let marker = settings.store.dictionary(forKey: "inProgressRecording"), let path = marker["path"] as? String else { return }
+        guard phase == .idle, let marker = settings.store.dictionary(forKey: "inProgressRecording"), let path = marker["path"] as? String else { return }
         if let pid = marker["pid"] as? Int, pid != Int(getpid()),
            NSRunningApplication(processIdentifier: pid_t(pid))?.bundleIdentifier == Bundle.main.bundleIdentifier {
             return
