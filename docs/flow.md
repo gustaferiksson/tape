@@ -59,7 +59,7 @@ There is no onboarding window, no notification, and no post-recording window. Re
 - The accessibility description updates once a minute, not every second, so VoiceOver isn't flooded.
 - The same glyph is used for audio and screen. The menu says which mode is running, and macOS's own indicator already signals screen capture.
 
-**Settings › General › Show menu bar icon** hides the item, on by default. The Control Center control (§11) and the global shortcut still start and stop recordings.
+**Settings › General › Show menu bar icon** is on by default. Off hides the item except while recording or saving, so a recording started from the Control Center control or the global shortcut (§11) still shows its time and can be stopped from the menu.
 
 **The icon can also disappear on its own.** macOS 26 lets people turn any item off in System Settings › Menu Bar, and macOS hides extras that don't fit (the label widens when the time appears, which on a notched MacBook can push it out of view mid-call). HIG: don't rely on extras being visible, and provide alternate access. Tape's fallback is reopen:
 

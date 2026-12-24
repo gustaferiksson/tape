@@ -33,7 +33,7 @@ It works alongside Teams, Zoom, Meet or anything else that makes sound. Tape nev
 | **Settings** | Save folder, menu bar visibility, a global shortcut to start and stop recording, launch at login and updates. |
 | **Updates** | Checks GitHub Releases and installs new versions in place, never during a recording. |
 
-If the menu bar icon is hidden, open Tape again from Finder or Spotlight: idle, it shows Settings, and while recording, a small window with the elapsed time and a Stop button.
+With the menu bar icon turned off, it still appears while you record, showing the elapsed time and a menu to stop. Open Tape again from Finder or Spotlight to get to Settings, or while recording, a small window with a Stop button.
 
 <p align="center">
   <img src="docs/images/recording-window.png" width="240" alt="Tape recording window with elapsed time and Stop Recording button">
